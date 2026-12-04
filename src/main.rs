@@ -30,6 +30,8 @@ mod report;
 mod qoe;
 mod security;
 mod speedtest;
+mod stability;
+mod pages_stab;
 mod tlscheck;
 mod tools;
 mod util;

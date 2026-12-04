@@ -26,6 +26,7 @@ pub(crate) enum Tab {
     Capture,
     Dpi,
     Latency,
+    Stability,
     Qoe,
     Dns,
     Security,
@@ -47,6 +48,7 @@ const TABS: &[(Tab, &str, &str)] = &[
     (Tab::Capture, "📦", "Captura de paquetes"),
     (Tab::Dpi, "🔬", "Análisis profundo"),
     (Tab::Latency, "⏱", "Latencia y pérdida"),
+    (Tab::Stability, "📉", "Estabilidad de la conexión"),
     (Tab::Qoe, "⭐", "Calidad (QoE)"),
     (Tab::Dns, "🔎", "Análisis DNS"),
     (Tab::Security, "🛡", "Vulnerabilidades"),
@@ -138,6 +140,12 @@ pub struct NetApp {
     pub(crate) pwned: Shared<crate::pwned::PwnedState>,
     pub(crate) pwned_input: String,
     pub(crate) report: Shared<crate::report::ReportState>,
+    pub(crate) stab: Shared<crate::stability::StabState>,
+    pub(crate) stab_stop: Arc<AtomicBool>,
+    pub(crate) stab_target: String,
+    pub(crate) stab_minutes: u32,
+    pub(crate) stab_bw: crate::stability::BwMode,
+    pub(crate) stab_contracted: String,
 }
 
 fn load_logo(ctx: &egui::Context) -> egui::TextureHandle {
@@ -265,6 +273,12 @@ impl NetApp {
             pwned: shared(Default::default()),
             pwned_input: String::new(),
             report: shared(Default::default()),
+            stab: shared(Default::default()),
+            stab_stop: Arc::new(AtomicBool::new(false)),
+            stab_target: "1.1.1.1".into(),
+            stab_minutes: 5,
+            stab_bw: crate::stability::BwMode::Periodic,
+            stab_contracted: String::new(),
         }
     }
 
@@ -275,6 +289,7 @@ impl NetApp {
             "ports" => Tab::Ports,
             "capture" => Tab::Capture,
             "latency" => Tab::Latency,
+            "stability" => Tab::Stability,
             "dns" => Tab::Dns,
             "security" => Tab::Security,
             "certs" => Tab::Certs,
@@ -310,7 +325,13 @@ impl NetApp {
                 eprintln!("No se pudo guardar la captura: {}", e);
             }
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-        } else if self.frames >= 120 && self.frames % 120 == 0 {
+        } else if self.frames >= 120 && self.frames % 120 == 0 && {
+            // REDVISION_SHOT_DELAY=<segundos>: esperar a que termine algo lento antes de la captura
+            static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+            let start = START.get_or_init(std::time::Instant::now);
+            let wait: u64 = std::env::var("REDVISION_SHOT_DELAY").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+            start.elapsed().as_secs() >= wait
+        } {
             ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
         }
     }
@@ -515,6 +536,7 @@ impl eframe::App for NetApp {
                     Tab::Ports => self.page_ports(ui, ctx),
                     Tab::Dpi => self.page_dpi(ui, ctx),
                     Tab::Latency => self.page_latency(ui, ctx),
+                    Tab::Stability => self.page_stability(ui),
                     Tab::Qoe => self.page_qoe(ui, ctx),
                     Tab::Dns => self.page_dns(ui, ctx),
                     Tab::Security => self.page_security(ui, ctx),
@@ -700,6 +722,7 @@ impl NetApp {
                         lan_findings: la.findings.clone(),
                         lan_score: la.score,
                         alerts: lock(&self.ids).alerts.clone(),
+                        stability: crate::pages_stab::report_part(&lock(&self.stab)),
                     }
                 };
                 crate::report::start(self.report.clone(), data, self.host_audit.clone(), self.screenshot.is_none(), ui.ctx().clone());

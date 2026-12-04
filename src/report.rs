@@ -22,6 +22,8 @@ pub struct ReportData {
     pub lan_findings: Vec<LanFinding>,
     pub lan_score: Option<i32>,
     pub alerts: Vec<Alert>,
+    /// Prueba de estabilidad: puntuación, datos y diagnóstico
+    pub stability: Option<(i32, Vec<(String, String)>, Vec<LanFinding>)>,
 }
 
 #[derive(Default)]
@@ -102,13 +104,15 @@ footer{margin:40px 0 10px;color:#9ca3af;font-size:12px;text-align:center}
     h.push_str(&format!("<h1>RedVisión · {}</h1><div class=\"sub\">{} · {} · {}</div>", esc(tr("Informe de red y seguridad")), esc(&d.info.hostname), esc(&d.info.os), esc(&now)));
 
     // Resumen
-    let all_sev: Vec<Sev> = d.host_findings.iter().map(|f| f.sev).chain(d.net_findings.iter().map(|f| f.sev)).chain(d.lan_findings.iter().map(|f| f.sev)).collect();
+    let stab_f: Vec<LanFinding> = d.stability.as_ref().map(|s| s.2.clone()).unwrap_or_default();
+    let all_sev: Vec<Sev> = d.host_findings.iter().map(|f| f.sev).chain(d.net_findings.iter().map(|f| f.sev)).chain(d.lan_findings.iter().map(|f| f.sev)).chain(stab_f.iter().map(|f| f.sev)).collect();
     let grave = all_sev.iter().filter(|s| matches!(s, Sev::Critical | Sev::High)).count();
     let medium = all_sev.iter().filter(|s| matches!(s, Sev::Medium)).count();
     h.push_str("<div class=\"scores\">");
     h.push_str(&score_html(tr("Seguridad de este equipo"), d.host_score));
     h.push_str(&score_html(tr("Vulnerabilidades de la red"), d.net_score));
     h.push_str(&score_html(tr("Diagnóstico de la LAN"), d.lan_score));
+    h.push_str(&score_html(tr("Estabilidad de la conexión"), d.stability.as_ref().map(|s| s.0)));
     h.push_str("</div>");
     let summary = if grave > 0 {
         tf("Hay {} problemas graves y {} medios. Empieza por los marcados en rojo.", &[&grave, &medium])
@@ -169,6 +173,18 @@ footer{margin:40px 0 10px;color:#9ca3af;font-size:12px;text-align:center}
         }
     }
 
+    // Estabilidad
+    h.push_str(&format!("<h2>{}</h2>", esc(tr("Estabilidad de la conexión"))));
+    match &d.stability {
+        None => h.push_str(&not_run("Estabilidad de la conexión")),
+        Some((_, facts, findings)) => {
+            h.push_str(&facts_html(facts));
+            for f in findings {
+                h.push_str(&finding_html(f.sev, &f.title, &f.detail, &f.fix, ""));
+            }
+        }
+    }
+
     // Dispositivos
     h.push_str(&format!("<h2>{}</h2>", esc(tr("Dispositivos en la red"))));
     if d.hosts.is_empty() {
@@ -220,7 +236,7 @@ mod tests {
         info.hostname = "pc<1>".into();
         let d = super::ReportData {
             info, hosts: vec![], host_facts: vec![("k".into(), "<v>".into())], host_findings: vec![], host_score: Some(90),
-            net_findings: vec![], net_score: None, lan_facts: vec![], lan_findings: vec![], lan_score: None, alerts: vec![],
+            net_findings: vec![], net_score: None, lan_facts: vec![], lan_findings: vec![], lan_score: None, alerts: vec![], stability: None,
         };
         let h = super::build_html(&d);
         assert!(h.contains("pc&lt;1&gt;") && h.contains("&lt;v&gt;") && !h.contains("<v>"));
@@ -234,7 +250,7 @@ mod tests {
         let (f, facts) = crate::hostcheck::check(&info);
         let d = super::ReportData {
             host_score: Some(crate::hostcheck::score(&f)), host_findings: f, host_facts: facts, info,
-            hosts: vec![], net_findings: vec![], net_score: None, lan_facts: vec![], lan_findings: vec![], lan_score: None, alerts: crate::history::load(),
+            hosts: vec![], net_findings: vec![], net_score: None, lan_facts: vec![], lan_findings: vec![], lan_score: None, alerts: crate::history::load(), stability: None,
         };
         std::fs::write("/tmp/rv_report.html", super::build_html(&d)).unwrap();
     }

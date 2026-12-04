@@ -216,7 +216,7 @@ pub struct TraceState {
     pub error: Option<String>,
 }
 
-fn parse_hop(line: &str) -> Option<Hop> {
+pub fn parse_hop(line: &str) -> Option<Hop> {
     let t = line.trim();
     let first = t.split_whitespace().next()?;
     let n: u32 = first.trim_end_matches(':').trim_end_matches('?').parse().ok()?;

@@ -122,6 +122,25 @@ Debajo aparece un diagnóstico en lenguaje sencillo. Compara la latencia al rout
 
 **Ruta hasta el destino (traceroute)** muestra cada salto que da tu tráfico hasta llegar. Un salto con mucha más latencia que los anteriores indica dónde está el atasco. Necesita `traceroute` o `tracepath` en Linux y macOS; en Windows usa `tracert`.
 
+## Estabilidad de la conexión
+
+Para cuando «algo va mal»: cortes, pérdidas, velocidad que sube y baja… Esta prueba vigila tu conexión durante el tiempo que elijas (1 a 60 minutos) y te dice **dónde** está el fallo.
+
+1. Elige el **destino** (1.1.1.1 por defecto), la **duración** y cómo medir el **ancho de banda**: «No medir», «5 s cada minuto» (gasta poco) o «Continuo» (descarga sin parar; gasta muchos datos). Si lo sabes, escribe la **velocidad contratada**.
+2. Pulsa **Empezar la prueba**. Primero descubre la ruta (tu router, los equipos de tu proveedor y los de Internet) y luego hace **un ping por segundo a cada salto** a la vez.
+3. Verás en directo: la puntuación de estabilidad, los cortes, la pérdida y la latencia al destino, la gráfica de latencia (destino y tu router) y la del ancho de banda, la **tabla de saltos** con la pérdida, la media, el jitter y los últimos 60 segundos de cada uno (cuadrito rojo = ping perdido), y el **diagnóstico**.
+
+Cómo se diagnostica:
+
+- **Cortes**: 2 o más segundos sin respuesta del destino. Si en ese momento tu router tampoco respondía, el corte es de tu red local (Wi-Fi, cable, router); si el router respondía pero no el proveedor, es la línea; si no, es más allá.
+- **Dónde empieza la pérdida**: como la herramienta MTR, busca el primer salto desde el que la pérdida **sigue hasta el destino**. Un salto que pierde pings pero los siguientes no, es normal (muchos routers no contestan a todos).
+- **Red local irregular**: si hasta tu router hay más de 15 ms o mucho jitter, suele ser el Wi-Fi.
+- **Bufferbloat**: compara la latencia en reposo con la latencia mientras se descarga. Si sube mucho, la línea o el router se atascan con la carga (se arregla con SQM/QoS en el router).
+- **Ancho de banda**: caídas a menos de la mitad y, si diste la velocidad contratada, qué porcentaje recibes.
+- **Señal Wi-Fi**: si es débil o varía mucho durante la prueba.
+
+> Truco: haz una prueba con **cable** y otra por **Wi-Fi**. Si con cable va bien, el cuello de botella es el Wi-Fi. Puedes exportar los datos segundo a segundo a CSV, y el resultado aparece en el **informe completo**.
+
 ## Calidad (QoE)
 
 Calcula cómo se sentirá tu conexión en el uso real. Pulsa **Medir calidad ahora** (unos 30 segundos): mide el router, la latencia a Internet, el DNS, el tiempo de conexión a una web y la velocidad de **descarga** y de **subida** a Internet.

@@ -68,7 +68,7 @@ fn high(v: f64, bad: f64, good: f64) -> f64 {
 pub const DEFAULT_DOWN: &str = "http://ipv4.download.thinkbroadband.com/512MB.zip";
 pub const DEFAULT_UP: &str = "http://speed.cloudflare.com/__up";
 
-fn parse_url(url: &str) -> Option<(String, u16, String)> {
+pub fn parse_url(url: &str) -> Option<(String, u16, String)> {
     let rest = url.trim().strip_prefix("http://")?;
     let (hp, path) = match rest.find('/') {
         Some(i) => (&rest[..i], rest[i..].to_string()),

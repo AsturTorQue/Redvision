@@ -122,6 +122,25 @@ Below it a plain-language diagnosis appears. Compare the latency to the router w
 
 **Route to target (traceroute)** shows every hop your traffic takes. A hop with much more latency than the previous ones shows where the bottleneck is. It needs `traceroute` or `tracepath` on Linux and macOS; Windows uses `tracert`.
 
+## Connection stability
+
+For when "something's wrong": cuts, packet loss, speed that goes up and down… This test watches your connection for as long as you choose (1 to 60 minutes) and tells you **where** the fault is.
+
+1. Choose the **destination** (1.1.1.1 by default), the **duration** and how to measure **bandwidth**: "Don't measure", "5 s every minute" (uses little data) or "Continuous" (downloads non-stop; uses a lot of data). If you know it, type your **plan speed**.
+2. Press **Start the test**. It first finds the route (your router, your provider's equipment and the Internet's) and then sends **one ping per second to every hop** at the same time.
+3. You'll see live: the stability score, cuts, loss and latency to the destination, the latency chart (destination and your router) and the bandwidth chart, the **hop table** with loss, average, jitter and the last 60 seconds of each (red square = lost ping), and the **diagnosis**.
+
+How it diagnoses:
+
+- **Cuts**: 2 or more seconds without an answer from the destination. If your router wasn't answering either, the cut is in your local network (Wi-Fi, cable, router); if the router answered but the provider didn't, it's the line; otherwise it's further away.
+- **Where loss starts**: like the MTR tool, it finds the first hop from which loss **continues to the destination**. A hop that drops pings while the following ones don't is normal (many routers don't answer every ping).
+- **Irregular local network**: more than 15 ms or lots of jitter to your router usually means Wi-Fi trouble.
+- **Bufferbloat**: compares idle latency with latency while downloading. If it rises a lot, the line or router chokes under load (fixed with SQM/QoS on the router).
+- **Bandwidth**: drops to under half and, if you gave your plan speed, what percentage you get.
+- **Wi-Fi signal**: whether it's weak or varies a lot during the test.
+
+> Tip: run one test with a **cable** and another over **Wi-Fi**. If the cable is fine, the bottleneck is the Wi-Fi. You can export the second-by-second data to CSV, and the result shows up in the **full report**.
+
 ## Quality (QoE)
 
 Estimates how your connection will feel in real use. Press **Measure quality now** (about 30 seconds): it measures the router, Internet latency, DNS, connection time to a website and **download** and **upload** speed to the Internet.
