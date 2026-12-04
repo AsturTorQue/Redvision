@@ -1,6 +1,9 @@
 //! Preferencias guardadas entre sesiones (idioma, tema, tamaño, equipos vigilados).
 use std::path::PathBuf;
 
+/// Tema con el que arranca la app la primera vez: Medianoche.
+pub const DEFAULT_THEME: usize = 2;
+
 #[derive(Clone, PartialEq)]
 pub struct Settings {
     pub lang: usize,
@@ -27,14 +30,14 @@ pub fn path() -> PathBuf {
 }
 
 pub fn load() -> Settings {
-    let mut s = Settings { lang: crate::i18n::system_lang(), theme: 0, zoom: 1.0, scan_on_start: false, notify: true, watched: Vec::new() };
+    let mut s = Settings { lang: crate::i18n::system_lang(), theme: DEFAULT_THEME, zoom: 1.0, scan_on_start: false, notify: true, watched: Vec::new() };
     if let Ok(txt) = std::fs::read_to_string(path()) {
         for line in txt.lines() {
             let Some((k, v)) = line.split_once('=') else { continue };
             let v = v.trim();
             match k.trim() {
                 "lang" => s.lang = crate::i18n::LANGS.iter().position(|(c, _)| *c == v).unwrap_or(s.lang),
-                "theme" => s.theme = v.parse().unwrap_or(0),
+                "theme" => s.theme = v.parse().unwrap_or(DEFAULT_THEME),
                 "zoom" => s.zoom = v.parse::<f32>().unwrap_or(1.0).clamp(0.7, 1.6),
                 "scan_on_start" => s.scan_on_start = v == "true",
                 "notify" => s.notify = v != "false",

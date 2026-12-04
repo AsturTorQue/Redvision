@@ -76,7 +76,7 @@ pub const THEMES: &[Palette] = &[
     },
 ];
 
-static THEME: AtomicUsize = AtomicUsize::new(0);
+static THEME: AtomicUsize = AtomicUsize::new(crate::config::DEFAULT_THEME);
 
 pub fn set_theme(i: usize) {
     THEME.store(i.min(THEMES.len() - 1), Ordering::Relaxed);
