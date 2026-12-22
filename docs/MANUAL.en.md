@@ -14,6 +14,7 @@ Download the package for your system from the repository's Releases section:
 
 - **Linux**: the `.AppImage` file (make it executable and open it), the `.deb` package for Debian/Ubuntu, or the `.tar.gz`.
 - **Windows**: the `setup.exe` installer or the portable `.exe`.
+- **ARM computers**: pick the files with `aarch64`/`arm64` in their name (Linux on Raspberry Pi 4/5 or ARM laptops; Windows on ARM, such as Snapdragon or Surface Pro X). The others are for Intel/AMD processors (`x86_64`/`x64`/`amd64`).
 - **macOS**: the `.dmg` for your processor (Apple Silicon or Intel). Drag it to Applications.
 
 The app is not digitally signed. The first time:

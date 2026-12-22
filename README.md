@@ -45,8 +45,8 @@ En **Releases** encontrarás, para cada versión:
 
 | Sistema | Archivo |
 |---|---|
-| Linux | `RedVision-x.y.z-linux-x86_64.AppImage` (dale permiso de ejecución y ábrelo), `redvision_x.y.z_amd64.deb`, `.tar.gz` |
-| Windows | `RedVision-x.y.z-windows-x64-setup.exe` (instalador) o `...-portable.exe` |
+| Linux | `RedVision-x.y.z-linux-x86_64.AppImage` (dale permiso de ejecución y ábrelo), `redvision_x.y.z_amd64.deb`, `.tar.gz`; para ARM de 64 bits (Raspberry Pi 4/5, portátiles ARM): `...-linux-aarch64.AppImage`, `redvision_x.y.z_arm64.deb`, `...-linux-aarch64.tar.gz` |
+| Windows | `RedVision-x.y.z-windows-x64-setup.exe` (instalador) o `...-portable.exe`; para Windows en ARM (Snapdragon, Surface Pro X): `...-windows-arm64-setup.exe` o `...-windows-arm64-portable.exe` |
 | macOS | `RedVision-x.y.z-macos-arm64.dmg` (Apple Silicon) o `...-macos-x86_64.dmg` (Intel) |
 
 La app no está firmada: en Windows pulsa «Más información → Ejecutar de todas formas»; en macOS,

@@ -14,6 +14,7 @@ Descarga el paquete de tu sistema desde la sección Releases del repositorio:
 
 - **Linux**: el archivo `.AppImage` (dale permiso de ejecución y ábrelo), el paquete `.deb` para Debian/Ubuntu o el `.tar.gz`.
 - **Windows**: el instalador `setup.exe` o la versión portable `.exe`.
+- **Equipos ARM**: elige los archivos que llevan `aarch64`/`arm64` en el nombre (Linux en Raspberry Pi 4/5 o portátiles ARM; Windows en ARM, como los Snapdragon o Surface Pro X). Los demás son para procesadores Intel/AMD (`x86_64`/`x64`/`amd64`).
 - **macOS**: el `.dmg` de tu procesador (Apple Silicon o Intel). Arrástralo a Aplicaciones.
 
 La app no está firmada digitalmente. La primera vez:

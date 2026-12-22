@@ -1,11 +1,14 @@
 ; Instalador de RedVisión para Windows (Inno Setup 6).
-; ISCC /DAppVersion=0.1.0 /DSourceExe=ruta\redvision.exe /DOutputDir=dist redvision.iss
+; ISCC /DAppVersion=0.1.0 /DSourceExe=ruta\redvision.exe /DOutputDir=dist [/DArch=arm64] redvision.iss
 
 #ifndef AppVersion
   #define AppVersion "0.1.0"
 #endif
 #ifndef SourceExe
   #define SourceExe "..\..\target\release\redvision.exe"
+#endif
+#ifndef Arch
+  #define Arch "x64"
 #endif
 #ifndef OutputDir
   #define OutputDir "..\..\dist"
@@ -22,11 +25,16 @@ DefaultGroupName=RedVisión
 UninstallDisplayIcon={app}\redvision.exe
 SetupIconFile=..\..\assets\icon.ico
 OutputDir={#OutputDir}
-OutputBaseFilename=RedVision-{#AppVersion}-windows-x64-setup
+OutputBaseFilename=RedVision-{#AppVersion}-windows-{#Arch}-setup
 Compression=lzma2
 SolidCompression=yes
+#if Arch == "arm64"
+ArchitecturesAllowed=arm64
+ArchitecturesInstallIn64BitMode=arm64
+#else
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+#endif
 WizardStyle=modern
 PrivilegesRequiredOverridesAllowed=dialog
 

@@ -17,28 +17,48 @@ env:
 
 jobs:
   linux:
-    name: Linux (AppImage, .deb, .tar.gz)
+    name: Linux ${{ matrix.arch }} (AppImage, .deb, .tar.gz)
     runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            target: x86_64-unknown-linux-gnu
+            deb: amd64
+          - arch: aarch64
+            target: aarch64-unknown-linux-gnu
+            deb: arm64
+    env:
+      CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
       - name: Dependencias
         run: |
           sudo apt-get update
           sudo apt-get install -y libxkbcommon-dev libgl1-mesa-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libwayland-dev file
+          if [ "${{ matrix.arch }}" = "aarch64" ]; then sudo apt-get install -y gcc-aarch64-linux-gnu; fi
       - name: Versión
         run: echo "VERSION=$(if [[ '${{ github.ref }}' == refs/tags/v* ]]; then echo '${{ github.ref_name }}' | sed 's/^v//'; else grep -m1 '^version' Cargo.toml | cut -d'"' -f2; fi)" >> $GITHUB_ENV
       - name: Compilar
-        run: cargo build --release --locked
+        run: |
+          cargo build --release --locked --target ${{ matrix.target }}
+          cp target/${{ matrix.target }}/release/redvision redvision-bin
       - name: Pruebas (traducciones alineadas)
+        if: matrix.arch == 'x86_64'
         run: cargo test --release --locked
       - name: AppImage
         run: |
           set -e
           APPDIR=RedVision.AppDir
           mkdir -p $APPDIR/usr/bin $APPDIR/usr/share/applications $APPDIR/usr/share/icons/hicolor/512x512/apps
-          cp target/release/redvision $APPDIR/usr/bin/
+          cp redvision-bin $APPDIR/usr/bin/redvision
           cp packaging/linux/redvision.desktop $APPDIR/usr/share/applications/
           cp packaging/linux/redvision.desktop $APPDIR/
           cp assets/icon.png $APPDIR/usr/share/icons/hicolor/512x512/apps/redvision.png
@@ -47,13 +67,13 @@ jobs:
           wget -q https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage -O appimagetool
           chmod +x appimagetool
           mkdir -p dist
-          APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 ./appimagetool $APPDIR dist/RedVision-$VERSION-linux-x86_64.AppImage
+          APPIMAGE_EXTRACT_AND_RUN=1 ARCH=${{ matrix.arch }} ./appimagetool $APPDIR dist/RedVision-$VERSION-linux-${{ matrix.arch }}.AppImage
       - name: Paquete .deb
         run: |
           set -e
-          PKG=redvision_${VERSION}_amd64
+          PKG=redvision_${VERSION}_${{ matrix.deb }}
           mkdir -p $PKG/DEBIAN $PKG/usr/bin $PKG/usr/share/applications $PKG/usr/share/icons/hicolor/512x512/apps
-          cp target/release/redvision $PKG/usr/bin/
+          cp redvision-bin $PKG/usr/bin/redvision
           cp packaging/linux/redvision.desktop $PKG/usr/share/applications/
           cp assets/icon.png $PKG/usr/share/icons/hicolor/512x512/apps/redvision.png
           cat > $PKG/DEBIAN/control <<EOF
@@ -61,7 +81,7 @@ jobs:
           Version: $VERSION
           Section: net
           Priority: optional
-          Architecture: amd64
+          Architecture: ${{ matrix.deb }}
           Depends: libc6, libgl1, libxkbcommon0, iputils-ping
           Recommends: traceroute, tcpdump
           Maintainer: AsturTorQue <6554947+AsturTorQue@users.noreply.github.com>
@@ -74,21 +94,34 @@ jobs:
       - name: Archivo .tar.gz
         run: |
           mkdir -p tarball
-          cp target/release/redvision README.md LICENSE tarball/
+          cp redvision-bin tarball/redvision
+          cp README.md LICENSE tarball/
           cp -r docs tarball/
-          tar -czf dist/RedVision-$VERSION-linux-x86_64.tar.gz -C tarball .
+          tar -czf dist/RedVision-$VERSION-linux-${{ matrix.arch }}.tar.gz -C tarball .
       - uses: actions/upload-artifact@v4
         with:
-          name: linux
+          name: linux-${{ matrix.arch }}
           path: dist/*
 
   windows:
-    name: Windows (instalador .exe y portable)
+    name: Windows ${{ matrix.arch }} (instalador .exe y portable)
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            target: x86_64-pc-windows-msvc
+          - arch: arm64
+            target: aarch64-pc-windows-msvc
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
       - name: Versión
         shell: pwsh
         run: |
@@ -96,22 +129,22 @@ jobs:
           else { $v = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value }
           "VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append
       - name: Compilar
-        run: cargo build --release --locked
+        run: cargo build --release --locked --target ${{ matrix.target }}
       - name: Instalador (Inno Setup)
         shell: pwsh
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
           New-Item -ItemType Directory -Force dist | Out-Null
-          & $iscc "/DAppVersion=$env:VERSION" "/DSourceExe=$env:GITHUB_WORKSPACE\target\release\redvision.exe" "/DOutputDir=$env:GITHUB_WORKSPACE\dist" packaging\windows\redvision.iss
+          & $iscc "/DAppVersion=$env:VERSION" "/DArch=${{ matrix.arch }}" "/DSourceExe=$env:GITHUB_WORKSPACE\target\${{ matrix.target }}\release\redvision.exe" "/DOutputDir=$env:GITHUB_WORKSPACE\dist" packaging\windows\redvision.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Portable
         shell: pwsh
         run: |
-          Copy-Item target\release\redvision.exe "dist\RedVision-$env:VERSION-windows-x64-portable.exe"
+          Copy-Item target\${{ matrix.target }}\release\redvision.exe "dist\RedVision-$env:VERSION-windows-${{ matrix.arch }}-portable.exe"
       - uses: actions/upload-artifact@v4
         with:
-          name: windows
+          name: windows-${{ matrix.arch }}
           path: dist/*
 
   macos:
