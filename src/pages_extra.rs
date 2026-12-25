@@ -64,7 +64,7 @@ impl NetApp {
         let pub_result = lock(&self.pubip).clone();
         crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("Mi IP pública"), |ui| {
-                ui.horizontal(|ui| {
+                crate::widgets::row(ui, |ui| {
                     let btn = egui::Button::new(RichText::new(tr("Consultar IP pública")).strong().color(ON_ACCENT())).fill(ACCENT());
                     if ui.add_enabled(!pub_running, btn).clicked() {
                         let (slot, flag, ctx) = (self.pubip.clone(), self.pubip_running.clone(), ui.ctx().clone());
@@ -102,7 +102,7 @@ impl NetApp {
                         self.subnet_input = format!("{}/{}", ip, info.prefix);
                     }
                 }
-                ui.horizontal(|ui| {
+                crate::widgets::row(ui, |ui| {
                     ui.label(tr("Dirección/prefijo:"));
                     ui.add(egui::TextEdit::singleline(&mut self.subnet_input).hint_text("192.168.1.10/24").desired_width(220.0));
                 });
@@ -125,7 +125,7 @@ impl NetApp {
             lock(&self.subnet).hosts.iter().filter(|h| !h.mac.is_empty()).map(|h| (h.ip.to_string(), h.mac.clone())).collect();
         crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("Encender equipos a distancia (Wake-on-LAN)"), |ui| {
-                ui.horizontal(|ui| {
+                crate::widgets::row(ui, |ui| {
                     ui.label(tr("MAC del equipo:"));
                     ui.add(egui::TextEdit::singleline(&mut self.wol_mac).hint_text("AA:BB:CC:DD:EE:FF").desired_width(170.0));
                     if !hosts_with_mac.is_empty() {
@@ -176,7 +176,7 @@ impl NetApp {
             self.tx.cert_query = "debian.org wikipedia.org".into();
         }
         card(ui, tr("Certificados HTTPS: validez y caducidad"), |ui| {
-            ui.horizontal(|ui| {
+            crate::widgets::row(ui, |ui| {
                 ui.add(egui::TextEdit::singleline(&mut self.tx.cert_query).hint_text("example.com mail.example.com:993").desired_width(420.0));
                 // Para las capturas de prueba: REDVISION_CERTS="host1 host2" lanza la comprobación sola
                 let auto = !self.tx.cert_auto && std::env::var("REDVISION_CERTS").map(|q| self.tx.cert_query = q).is_ok();
@@ -238,7 +238,7 @@ impl NetApp {
                         });
                     }
                     if !r.versions.is_empty() {
-                        ui.horizontal(|ui| {
+                        crate::widgets::row(ui, |ui| {
                             ui.label(RichText::new(tr("Versiones de TLS")).color(MUTED()));
                             for (v, ok) in &r.versions {
                                 let old = matches!(v, crate::tlscheck::Ver::V10 | crate::tlscheck::Ver::V11);
@@ -247,7 +247,7 @@ impl NetApp {
                         });
                     }
                     for f in &r.findings {
-                        ui.horizontal(|ui| {
+                        crate::widgets::row(ui, |ui| {
                             badge(ui, f.sev.label(), sev_color(f.sev));
                             ui.label(RichText::new(&f.title).strong());
                         });
@@ -279,7 +279,7 @@ impl NetApp {
         }
         crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("Tamaño máximo de paquete (MTU de la ruta)"), |ui| {
-                ui.horizontal(|ui| {
+                crate::widgets::row(ui, |ui| {
                     ui.label(tr("Destino:"));
                     ui.add(egui::TextEdit::singleline(&mut self.tx.mtu_target).desired_width(180.0));
                     if ui.add_enabled(!mtu_running, egui::Button::new(tr("Medir MTU"))).clicked() {
@@ -339,7 +339,7 @@ impl NetApp {
             (u.0, u.1.clone())
         };
         card(ui, tr("Dispositivos UPnP (televisores, routers, NAS…)"), |ui| {
-            ui.horizontal(|ui| {
+            crate::widgets::row(ui, |ui| {
                 if ui.add_enabled(!up_running, egui::Button::new(tr("Buscar dispositivos UPnP"))).clicked() {
                     let (st, ctx) = (self.tx.upnp.clone(), ui.ctx().clone());
                     lock(&st).0 = true;
@@ -379,7 +379,7 @@ impl NetApp {
             (u.0, u.1.clone())
         };
         card(ui, tr("Servicios Bonjour / mDNS (impresoras, Chromecast, AirPlay…)"), |ui| {
-            ui.horizontal(|ui| {
+            crate::widgets::row(ui, |ui| {
                 if ui.add_enabled(!md_running, egui::Button::new(tr("Buscar servicios mDNS"))).clicked() {
                     let (st, ctx) = (self.tx.mdns.clone(), ui.ctx().clone());
                     lock(&st).0 = true;
@@ -419,7 +419,7 @@ impl NetApp {
             (w.0, w.1.clone())
         };
         card(ui, tr("Whois: ¿de quién es este dominio o IP?"), |ui| {
-            ui.horizontal(|ui| {
+            crate::widgets::row(ui, |ui| {
                 ui.add(egui::TextEdit::singleline(&mut self.tx.whois_query).hint_text("example.com / 8.8.8.8").desired_width(260.0));
                 let go = ui.add_enabled(!wh_running && !self.tx.whois_query.trim().is_empty(), egui::Button::new(tr("Consultar"))).clicked();
                 if go {
@@ -447,7 +447,7 @@ impl NetApp {
         });
         ui.add_space(8.0);
         card(ui, tr("Interfaces y rutas del sistema"), |ui| {
-            ui.horizontal(|ui| {
+            crate::widgets::row(ui, |ui| {
                 if ui.button(tr("Ver interfaces")).clicked() {
                     self.tx.sys_text = Some(crate::netdiscover::system_interfaces());
                 }
@@ -520,7 +520,7 @@ impl NetApp {
                 muted(ui, tf("Tamaño actual: {} %", &[&current]));
                 ui.add_space(6.0);
                 ui.checkbox(&mut self.settings.scan_on_start, tr("Escanear la red al abrir la app"));
-                ui.horizontal(|ui| {
+                crate::widgets::row(ui, |ui| {
                     ui.checkbox(&mut self.settings.notify, tr("Avisar con una notificación del sistema si hay una alerta grave"));
                 });
                 if self.settings.notify && ui.small_button(tr("Probar notificación")).clicked() {

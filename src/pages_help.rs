@@ -120,7 +120,7 @@ impl NetApp {
             notice(ui, tr("El manual completo está disponible en español e inglés; se muestra la versión en inglés."), BLUE());
             ui.add_space(4.0);
         }
-        ui.horizontal(|ui| {
+        crate::widgets::row(ui, |ui| {
             ui.label(tr("Buscar en el manual:"));
             ui.add(egui::TextEdit::singleline(&mut self.help_search).hint_text("Wi-Fi, pcap, MTU…").desired_width(260.0));
             if !self.help_search.is_empty() && ui.small_button("✖").clicked() {

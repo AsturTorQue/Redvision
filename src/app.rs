@@ -412,7 +412,7 @@ impl NetApp {
 
     fn sidebar(&mut self, ui: &mut Ui) {
         ui.add_space(12.0);
-        ui.horizontal(|ui| {
+        crate::widgets::row(ui, |ui| {
             // El mismo icono que la aplicación, sea cual sea el tema
             let (r, _) = ui.allocate_exact_size(Vec2::splat(36.0), Sense::hover());
             ui.painter().image(self.logo.id(), r, egui::Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
@@ -477,17 +477,19 @@ impl NetApp {
         let cap_running = lock(&self.capture).running;
         for (tab, icon, label) in TABS {
             let sel = self.tab == *tab;
-            let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 34.0), Sense::click());
+            let m = crate::android::mobile();
+            let (rh, isz, lsz, lx) = if m { (48.0, 20.0, 16.0, 48.0) } else { (34.0, 15.0, 14.0, 40.0) };
+            let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), rh), Sense::click());
             let p = ui.painter();
             if sel {
                 p.rect_filled(rect, 8.0, SEL());
-                p.rect_filled(egui::Rect::from_min_size(rect.min + Vec2::new(0.0, 7.0), Vec2::new(3.0, 20.0)), 2.0, ACCENT());
+                p.rect_filled(egui::Rect::from_min_size(rect.min + Vec2::new(0.0, (rh - 20.0) / 2.0), Vec2::new(3.0, 20.0)), 2.0, ACCENT());
             } else if resp.hovered() {
                 p.rect_filled(rect, 8.0, HOVER());
             }
             let col = if sel { TEXT() } else { SUBTLE() };
-            p.text(rect.left_center() + Vec2::new(14.0, 0.0), Align2::LEFT_CENTER, *icon, FontId::proportional(15.0), if sel { ACCENT() } else { MUTED() });
-            p.text(rect.left_center() + Vec2::new(40.0, 0.0), Align2::LEFT_CENTER, tr(label), FontId::proportional(14.0), col);
+            p.text(rect.left_center() + Vec2::new(14.0, 0.0), Align2::LEFT_CENTER, *icon, FontId::proportional(isz), if sel { ACCENT() } else { MUTED() });
+            p.text(rect.left_center() + Vec2::new(lx, 0.0), Align2::LEFT_CENTER, tr(label), FontId::proportional(lsz), col);
             if *tab == Tab::Ids && alerts_hi > 0 {
                 let c = rect.right_center() - Vec2::new(18.0, 0.0);
                 p.circle_filled(c, 10.0, RED());
@@ -534,12 +536,33 @@ impl eframe::App for NetApp {
         // Pantalla estrecha (teléfono): barra arriba con botón de menú, y el menú solo al pulsarlo
         let width = ctx.screen_rect().width();
         let narrow = width < 760.0;
+        let (safe_top, safe_bottom) = crate::android::safe_insets(ctx.pixels_per_point());
+        if safe_top > 0.0 {
+            egui::TopBottomPanel::top("safe_top").exact_height(safe_top).frame(egui::Frame::new().fill(BG())).show_separator_line(false).show(ctx, |_| {});
+        }
+        if safe_bottom > 0.0 {
+            egui::TopBottomPanel::bottom("safe_bottom").exact_height(safe_bottom).frame(egui::Frame::new().fill(BG())).show_separator_line(false).show(ctx, |_| {});
+        }
+        let nav_w = (width * 0.82).min(300.0);
+        if narrow {
+            // Deslizar el dedo desde el borde izquierdo abre el menú; hacia la izquierda lo cierra.
+            // Tocar fuera del menú también lo cierra.
+            let (origin, pos, down) = ctx.input(|i| (i.pointer.press_origin(), i.pointer.interact_pos(), i.pointer.any_down()));
+            if let (true, true, Some(o), Some(p)) = (crate::android::mobile(), down, origin, pos) {
+                let d = p - o;
+                if !self.nav_open && o.x < 28.0 && d.x > 50.0 && d.x > d.y.abs() * 1.5 {
+                    self.nav_open = true;
+                } else if self.nav_open && d.x < -60.0 && d.x.abs() > d.y.abs() * 1.5 {
+                    self.nav_open = false;
+                }
+            }
+        }
         if narrow {
             egui::TopBottomPanel::top("mnav")
                 .frame(egui::Frame::new().fill(BG()).inner_margin(egui::Margin::symmetric(10, 6)))
                 .show(ctx, |ui| {
-                    ui.horizontal(|ui| {
-                        let (r, resp) = ui.allocate_exact_size(Vec2::splat(40.0), Sense::click());
+                    crate::widgets::row(ui, |ui| {
+                        let (r, resp) = ui.allocate_exact_size(Vec2::splat(44.0), Sense::click());
                         let p = ui.painter();
                         p.rect_filled(r, 8.0, if self.nav_open || resp.hovered() { SEL() } else { HOVER() });
                         for k in [-7.0f32, 0.0, 7.0] {
@@ -556,11 +579,12 @@ impl eframe::App for NetApp {
                     });
                 });
             if self.nav_open {
-                egui::SidePanel::left("nav")
-                    .exact_width((width * 0.82).min(280.0))
-                    .resizable(false)
-                    .frame(egui::Frame::new().fill(BG()).inner_margin(egui::Margin::symmetric(10, 4)))
+                // En el móvil el menú ocupa toda la pantalla, como una página más
+                let _ = nav_w;
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::new().fill(BG()).inner_margin(egui::Margin::symmetric(12, 4)))
                     .show(ctx, |ui| self.sidebar(ui));
+                return;
             }
         } else {
             egui::SidePanel::left("nav")
@@ -577,8 +601,15 @@ impl eframe::App for NetApp {
                     self.page_capture(ui, ctx);
                     return;
                 }
+                let page_w = ui.available_width() - 8.0;
                 let scroll = if narrow { egui::ScrollArea::both() } else { egui::ScrollArea::vertical() };
-                scroll.auto_shrink([false, false]).show(ui, |ui| match self.tab {
+                scroll.auto_shrink([false, false]).show(ui, |ui| {
+                    // La página se ajusta al ancho de la pantalla; solo lo que no quepa
+                    // (tablas anchas) se desplaza de lado
+                    if narrow {
+                        ui.set_max_width(page_w);
+                    }
+                    match self.tab {
                     Tab::Dashboard => self.page_dashboard(ui, ctx),
                     Tab::Network => self.page_network(ui, ctx),
                     Tab::Ports => self.page_ports(ui, ctx),
@@ -598,6 +629,7 @@ impl eframe::App for NetApp {
                     Tab::Help => self.page_help(ui),
                     Tab::Settings => self.page_settings(ui, ctx),
                     Tab::Capture => {}
+                    }
                 });
             });
     }
@@ -845,7 +877,7 @@ impl NetApp {
         ui.add_space(8.0);
         crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("Tráfico de la red"), |ui| {
-                ui.horizontal(|ui| {
+                crate::widgets::row(ui, |ui| {
                     ui.label(RichText::new(format!("⬇ {}", fmt_bps(rates.0))).color(ACCENT()).strong());
                     ui.label(RichText::new(format!("⬆ {}", fmt_bps(rates.1))).color(VIOLET()).strong());
                     muted(ui, tr("últimos 2 minutos"));
@@ -855,7 +887,7 @@ impl NetApp {
                 line_chart(ui, 170.0, &[Series { values: &rx, color: ACCENT(), fill: true }, Series { values: &tx, color: VIOLET(), fill: true }], &|v| fmt_bps(v / 8.0), 8000.0);
             });
             card(&mut c[1], tr("Latencia hasta el router"), |ui| {
-                ui.horizontal(|ui| {
+                crate::widgets::row(ui, |ui| {
                     ui.label(RichText::new(tf("media {}", &[&(ms(if gw_stats.recv > 0 { Some(gw_stats.avg) } else { None }))])).color(GREEN()).strong());
                     ui.label(RichText::new(tf("jitter {:.1} ms", &[&(gw_stats.jitter)])).color(AMBER()));
                     ui.label(RichText::new(tf("pérdida {:.0}%", &[&(gw_stats.loss)])).color(if gw_stats.loss > 0.0 { RED() } else { MUTED() }));
@@ -868,7 +900,7 @@ impl NetApp {
         let qoe_score = lock(&self.qoe).result.as_ref().map(|r| r.overall);
         crate::widgets::columns(ui, 3, |c| {
             card(&mut c[0], tr("Seguridad"), |ui| {
-                ui.horizontal(|ui| {
+                crate::widgets::row(ui, |ui| {
                     gauge(ui, audit_score.map(|s| s as f64), tr("puntuación"), 110.0);
                     ui.vertical(|ui| {
                         ui.add_space(14.0);
@@ -880,7 +912,7 @@ impl NetApp {
                 });
             });
             card(&mut c[1], tr("Calidad de la conexión"), |ui| {
-                ui.horizontal(|ui| {
+                crate::widgets::row(ui, |ui| {
                     gauge(ui, qoe_score, "QoE", 110.0);
                     ui.vertical(|ui| {
                         ui.add_space(14.0);
@@ -896,7 +928,7 @@ impl NetApp {
                     muted(ui, tr("Sin alertas. El vigilante revisa la tabla ARP, los equipos vigilados y el tráfico capturado."));
                 }
                 for a in &recent {
-                    ui.horizontal(|ui| {
+                    crate::widgets::row(ui, |ui| {
                         badge(ui, a.sev.label(), sev_color(a.sev));
                         ui.add(egui::Label::new(RichText::new(format!("{} · {}", a.cat, a.src)).size(12.5)).truncate());
                     });
@@ -940,7 +972,7 @@ impl NetApp {
             let s = lock(&self.subnet);
             (s.hosts.clone(), s.running, s.done, s.total, s.elapsed, s.scans)
         };
-        ui.horizontal(|ui| {
+        crate::widgets::row(ui, |ui| {
             if running {
                 if danger(ui, tr("Detener")).clicked() {
                     self.subnet_stop.store(true, Ordering::Relaxed);
@@ -1026,7 +1058,7 @@ impl NetApp {
                         ui.end_row();
                     }
                 });
-                ui.horizontal(|ui| {
+                crate::widgets::row(ui, |ui| {
                     if primary(ui, tr("Escanear todos sus puertos")).clicked() {
                         self.ps_target = h.ip.to_string();
                         self.ports_sub = 1;
@@ -1059,7 +1091,7 @@ impl NetApp {
 
     fn page_ports(&mut self, ui: &mut Ui, ctx: &egui::Context) {
         page_title(ui, tr("Puertos"), tr("Qué escucha este equipo y qué servicios ofrecen otros"));
-        ui.horizontal(|ui| {
+        crate::widgets::row(ui, |ui| {
             ui.selectable_value(&mut self.ports_sub, 0, tr("Este equipo"));
             ui.selectable_value(&mut self.ports_sub, 1, tr("Escáner de puertos"));
         });
@@ -1081,7 +1113,7 @@ impl NetApp {
             });
             ui.add_space(6.0);
             card(ui, "", |ui| {
-                ui.horizontal(|ui| {
+                crate::widgets::row(ui, |ui| {
                     ui.label(tr("Filtrar:"));
                     ui.add(egui::TextEdit::singleline(&mut self.conn_filter).hint_text(tr("puerto, IP, programa…")).desired_width(240.0));
                     ui.checkbox(&mut self.conn_all, tr("Mostrar también las conexiones (no solo los puertos a la escucha)"));
@@ -1132,7 +1164,7 @@ impl NetApp {
             (s.running, s.done, s.total, s.open.clone(), s.closed, s.filtered, s.error.clone(), s.elapsed, s.ip)
         };
         card(ui, tr("Escáner de puertos TCP"), |ui| {
-            ui.horizontal(|ui| {
+            crate::widgets::row(ui, |ui| {
                 ui.label(tr("Equipo:"));
                 ui.add(egui::TextEdit::singleline(&mut self.ps_target).hint_text(tr("192.168.1.1 o nombre")).desired_width(200.0));
                 ui.label(tr("Puertos:"));
@@ -1141,7 +1173,7 @@ impl NetApp {
                 ui.add(egui::DragValue::new(&mut self.ps_timeout).range(50..=5000));
                 ui.checkbox(&mut self.ps_banners, tr("Leer banners"));
             });
-            ui.horizontal(|ui| {
+            crate::widgets::row(ui, |ui| {
                 if ps_running {
                     if danger(ui, tr("Detener")).clicked() {
                         self.ps_stop.store(true, Ordering::Relaxed);
@@ -1230,7 +1262,7 @@ impl NetApp {
                 });
             }
         });
-        ui.horizontal(|ui| {
+        crate::widgets::row(ui, |ui| {
             ui.label(tr("Filtro:"));
             ui.add(egui::TextEdit::singleline(&mut self.cap_filter).hint_text("dns, tcp, 443, 192.168.1.10, google…").desired_width(300.0));
             ui.checkbox(&mut self.cap_autoscroll, tr("Seguir los últimos"));
@@ -1415,7 +1447,7 @@ impl NetApp {
                     muted(ui, tr("Sin consultas DNS en la captura."));
                 }
                 for (n, k) in dns_top.iter().take(14) {
-                    ui.horizontal(|ui| {
+                    crate::widgets::row(ui, |ui| {
                         ui.label(RichText::new(format!("{:>4}", k)).monospace().color(ACCENT()));
                         ui.add(egui::Label::new(n.as_str()).truncate());
                     });
@@ -1426,7 +1458,7 @@ impl NetApp {
                     muted(ui, tr("Sin conexiones TLS nuevas en la captura."));
                 }
                 for (n, k) in sni.iter().take(14) {
-                    ui.horizontal(|ui| {
+                    crate::widgets::row(ui, |ui| {
                         ui.label(RichText::new(format!("{:>4}", k)).monospace().color(VIOLET()));
                         ui.add(egui::Label::new(n.as_str()).truncate());
                     });
@@ -1476,7 +1508,7 @@ impl NetApp {
         };
         let gw = lock(&self.info).gateway;
         card(ui, "", |ui| {
-            ui.horizontal(|ui| {
+            crate::widgets::row(ui, |ui| {
                 ui.label(tr("Destino:"));
                 ui.add(egui::TextEdit::singleline(&mut self.lat_target).desired_width(200.0));
                 ui.radio_value(&mut self.lat_tcp, false, tr("Ping (ICMP)"));
@@ -1494,7 +1526,7 @@ impl NetApp {
                     self.start_latency(ctx);
                 }
             });
-            ui.horizontal(|ui| {
+            crate::widgets::row(ui, |ui| {
                 muted(ui, tr("Rápidos:"));
                 let quick = [
                     (tr("Router").to_string(), gw.map(|g| g.to_string()).unwrap_or_default()),
@@ -1563,7 +1595,7 @@ impl NetApp {
             (t.running, t.hops.clone(), t.raw.clone(), t.error.clone())
         };
         card(ui, tr("Ruta hasta el destino (traceroute)"), |ui| {
-            ui.horizontal(|ui| {
+            crate::widgets::row(ui, |ui| {
                 ui.add(egui::TextEdit::singleline(&mut self.trace_target).desired_width(200.0));
                 if ui.add_enabled(!t_running, egui::Button::new(if t_running { tr("Trazando…") } else { tr("Trazar ruta") })).clicked() {
                     ping::start_trace(self.trace.clone(), self.trace_target.trim().to_string(), ctx.clone());
@@ -1599,7 +1631,7 @@ impl NetApp {
             (s.running, s.step.clone(), s.progress, s.live_down, s.live_up, s.result.clone())
         };
         card(ui, "", |ui| {
-            ui.horizontal(|ui| {
+            crate::widgets::row(ui, |ui| {
                 if ui.add_enabled(!running, egui::Button::new(RichText::new(tr("Medir calidad ahora")).strong().color(ON_ACCENT())).fill(ACCENT())).clicked() {
                     let info = lock(&self.info).clone();
                     qoe::start_qoe(self.qoe.clone(), info.gateway, info.dns.first().copied(), self.qoe_url.clone(), self.qoe_up_url.clone(), ctx.clone());
@@ -1607,7 +1639,7 @@ impl NetApp {
                 ui.label(tr("Archivo de prueba de velocidad:"));
                 ui.add(egui::TextEdit::singleline(&mut self.qoe_url).desired_width(330.0));
             });
-            ui.horizontal(|ui| {
+            crate::widgets::row(ui, |ui| {
                 ui.label(tr("Servidor de prueba de subida (acepta POST):"));
                 ui.add(egui::TextEdit::singleline(&mut self.qoe_up_url).desired_width(330.0));
             });
@@ -1624,7 +1656,7 @@ impl NetApp {
         let Some(r) = result else { return };
         crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("Nota global"), |ui| {
-                ui.horizontal(|ui| {
+                crate::widgets::row(ui, |ui| {
                     gauge(ui, Some(r.overall), tr("de 100"), 150.0);
                     ui.vertical(|ui| {
                         ui.add_space(20.0);
@@ -1667,7 +1699,7 @@ impl NetApp {
             (s.running, s.step.clone(), s.last.clone(), s.resolvers.clone(), s.records.clone(), s.findings.clone())
         };
         card(ui, tr("Consulta"), |ui| {
-            ui.horizontal(|ui| {
+            crate::widgets::row(ui, |ui| {
                 ui.label(tr("Dominio:"));
                 ui.add(egui::TextEdit::singleline(&mut self.dns_name).desired_width(220.0));
                 egui::ComboBox::from_id_salt("dnstype").selected_text(dns::type_name(self.dns_type)).show_ui(ui, |ui| {
@@ -1710,7 +1742,7 @@ impl NetApp {
                 match res {
                     Err(e) => notice(ui, &format!("{} en {}: {}", name, server, e), RED()),
                     Ok((m, t)) => {
-                        ui.horizontal(|ui| {
+                        crate::widgets::row(ui, |ui| {
                             badge(ui, dns::rcode_name(m.rcode), if m.rcode == 0 { GREEN() } else { AMBER() });
                             muted(ui, tf("{} · {:.1} ms · indicadores: {}", &[&(server), &(t), &(m.flag_text())]));
                             if m.flags & 0x0020 != 0 {
@@ -1773,7 +1805,7 @@ impl NetApp {
         ui.add_space(6.0);
         card(ui, tr("Diagnóstico y seguridad del DNS"), |ui| {
             for f in &findings {
-                ui.horizontal(|ui| {
+                crate::widgets::row(ui, |ui| {
                     badge(ui, f.sev.label(), sev_color(f.sev));
                     ui.label(RichText::new(&f.title).strong());
                 });
@@ -1793,7 +1825,7 @@ impl NetApp {
             (a.running, a.findings.clone(), a.facts.clone(), a.score)
         };
         card(ui, tr("Seguridad de este equipo"), |ui| {
-            ui.horizontal(|ui| {
+            crate::widgets::row(ui, |ui| {
                 let btn = egui::Button::new(RichText::new(tr("Revisar este equipo")).strong().color(ON_ACCENT())).fill(ACCENT());
                 let auto = std::env::var("REDVISION_HOSTCHECK").is_ok() && score.is_none() && !running;
                 if ui.add_enabled(!running, btn).clicked() || auto {
@@ -1823,7 +1855,7 @@ impl NetApp {
             });
             ui.add_space(4.0);
             for f in &findings {
-                ui.horizontal(|ui| {
+                crate::widgets::row(ui, |ui| {
                     badge(ui, f.sev.label(), sev_color(f.sev));
                     ui.label(RichText::new(&f.title).strong());
                 });
@@ -1843,7 +1875,7 @@ impl NetApp {
             (s.running, s.result.clone())
         };
         card(ui, tr("¿Contraseña filtrada?"), |ui| {
-            ui.horizontal(|ui| {
+            crate::widgets::row(ui, |ui| {
                 let resp = ui.add(egui::TextEdit::singleline(&mut self.pwned_input).password(true).hint_text(tr("Escribe una contraseña")).desired_width(240.0));
                 let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                 let btn = egui::Button::new(RichText::new(tr("Comprobar")).strong().color(ON_ACCENT())).fill(ACCENT());
@@ -1884,7 +1916,7 @@ impl NetApp {
         };
         let gw = lock(&self.info).gateway;
         card(ui, "", |ui| {
-            ui.horizontal(|ui| {
+            crate::widgets::row(ui, |ui| {
                 ui.label(tr("Equipo:"));
                 ui.add(egui::TextEdit::singleline(&mut self.audit_target).hint_text(tr("IP o nombre")).desired_width(200.0));
                 if running {
@@ -1922,13 +1954,13 @@ impl NetApp {
         }
         crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("Puntuación de seguridad"), |ui| {
-                ui.horizontal(|ui| {
+                crate::widgets::row(ui, |ui| {
                     gauge(ui, score.map(|s| s as f64), tr("de 100"), 130.0);
                     ui.vertical(|ui| {
                         ui.add_space(10.0);
                         for s in Sev::all() {
                             let n = findings.iter().filter(|f| f.sev == s).count();
-                            ui.horizontal(|ui| {
+                            crate::widgets::row(ui, |ui| {
                                 badge(ui, s.label(), sev_color(s));
                                 ui.label(tf("{} hallazgos", &[&(n)]));
                             });
@@ -1958,7 +1990,7 @@ impl NetApp {
             for f in &findings {
                 egui::Frame::new().fill(CARD2()).corner_radius(8.0).inner_margin(10.0).show(ui, |ui| {
                     ui.set_width(ui.available_width());
-                    ui.horizontal(|ui| {
+                    crate::widgets::row(ui, |ui| {
                         badge(ui, f.sev.label(), sev_color(f.sev));
                         ui.label(RichText::new(&f.title).strong());
                         muted(ui, format!("{}{}", f.host, f.port.map(|p| format!(":{}", p)).unwrap_or_default()));
@@ -2011,7 +2043,7 @@ impl NetApp {
         });
         ui.add_space(6.0);
         card(ui, tr("Alertas"), |ui| {
-            ui.horizontal(|ui| {
+            crate::widgets::row(ui, |ui| {
                 ui.label(tr("Mostrar desde:"));
                 egui::ComboBox::from_id_salt("sevmin").selected_text(self.ids_min.label()).show_ui(ui, |ui| {
                     for s in Sev::all().iter().rev() {
@@ -2064,7 +2096,7 @@ impl NetApp {
         };
         let gw = lock(&self.info).gateway;
         card(ui, tr("Tráfico"), |ui| {
-            ui.horizontal(|ui| {
+            crate::widgets::row(ui, |ui| {
                 ui.label(tr("Interfaz:"));
                 egui::ComboBox::from_id_salt("moniface").selected_text(if self.mon_iface.is_empty() { tr("Todas").to_string() } else { self.mon_iface.clone() }).show_ui(ui, |ui| {
                     ui.selectable_value(&mut self.mon_iface, String::new(), tr("Todas"));
@@ -2093,7 +2125,7 @@ impl NetApp {
         });
         ui.add_space(6.0);
         card(ui, tr("Equipos vigilados (ping cada 5 s)"), |ui| {
-            ui.horizontal(|ui| {
+            crate::widgets::row(ui, |ui| {
                 ui.add(egui::TextEdit::singleline(&mut self.watch_input).hint_text(tr("IP o nombre, p. ej. 192.168.1.20 o google.com")).desired_width(300.0));
                 if primary(ui, tr("Añadir")).clicked() {
                     let h = std::mem::take(&mut self.watch_input);
@@ -2107,7 +2139,7 @@ impl NetApp {
             });
             let mut remove = None;
             for w in &watched {
-                ui.horizontal(|ui| {
+                crate::widgets::row(ui, |ui| {
                     let (col, st) = match w.up {
                         Some(true) => (GREEN(), tr("Activo")),
                         Some(false) => (RED(), tr("Caído")),

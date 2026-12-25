@@ -123,7 +123,7 @@ impl NetApp {
             ui.ctx().request_repaint_after(std::time::Duration::from_secs(1));
         }
         card(ui, "", |ui| {
-            ui.horizontal(|ui| {
+            crate::widgets::row(ui, |ui| {
                 let btn = egui::Button::new(RichText::new(tr("Buscar redes Wi-Fi")).strong().color(ON_ACCENT())).fill(ACCENT());
                 if ui.add_enabled(!running, btn).clicked() {
                     wifi::start_scan(self.wifi.clone(), true, ui.ctx().clone());
@@ -185,7 +185,7 @@ impl NetApp {
             card(&mut c[1], tr("Canales recomendados"), |ui| {
                 for band in [Band::G24, Band::G5] {
                     let n = r.aps.iter().filter(|a| a.band == band).count();
-                    ui.horizontal(|ui| {
+                    crate::widgets::row(ui, |ui| {
                         ui.label(RichText::new(band.label()).strong().color(ACCENT()));
                         muted(ui, tf("{} redes", &[&n]));
                         if let Some(b) = wifi::best_channel(&r.aps, band) {
@@ -220,7 +220,7 @@ impl NetApp {
         if !finds.is_empty() {
             card(ui, tr("Seguridad y problemas de la Wi-Fi"), |ui| {
                 for f in &finds {
-                    ui.horizontal(|ui| {
+                    crate::widgets::row(ui, |ui| {
                         badge(ui, f.sev.label(), sev_color(f.sev));
                         ui.label(RichText::new(&f.title).strong());
                     });

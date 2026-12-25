@@ -74,7 +74,7 @@ impl NetApp {
             if self.stab_bw == BwMode::Continuous {
                 muted(ui, tr("El modo continuo descarga sin parar: en fibra rápida puede gastar varios GB por minuto. Úsalo si no tienes límite de datos."));
             }
-            ui.horizontal(|ui| {
+            crate::widgets::row(ui, |ui| {
                 if running {
                     if ui.button(RichText::new(tr("Detener")).strong()).clicked() {
                         self.stab_stop.store(true, Ordering::Relaxed);
@@ -132,7 +132,7 @@ impl NetApp {
         let bw_v: Vec<Option<f64>> = s.bw.iter().map(|b| Some(b.1 * 8.0)).collect();
         crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("Latencia en el tiempo"), |ui| {
-                ui.horizontal(|ui| {
+                crate::widgets::row(ui, |ui| {
                     ui.label(RichText::new(tr("— destino")).color(ACCENT()));
                     ui.label(RichText::new(tr("— tu router")).color(GREEN()));
                     muted(ui, tr("rojo abajo = paquete perdido"));
@@ -155,7 +155,7 @@ impl NetApp {
         // Diagnóstico
         card(ui, tr("Diagnóstico"), |ui| {
             for f in &a.findings {
-                ui.horizontal(|ui| {
+                crate::widgets::row(ui, |ui| {
                     badge(ui, f.sev.label(), sev_color(f.sev));
                     ui.label(RichText::new(&f.title).strong());
                 });
@@ -203,7 +203,7 @@ impl NetApp {
             ui.add_space(8.0);
             card(ui, tr("Cortes detectados"), |ui| {
                 for o in &a.outages {
-                    ui.horizontal(|ui| {
+                    crate::widgets::row(ui, |ui| {
                         badge(ui, &stability::fmt_secs(o.start), if o.place == Place::Local { ORANGE() } else { RED() });
                         ui.label(tf("{} s sin conexión · en {}", &[&o.len, &o.place.label()]));
                     });
@@ -236,7 +236,7 @@ impl NetApp {
         drop(s);
         if can_export {
             ui.add_space(8.0);
-            ui.horizontal(|ui| {
+            crate::widgets::row(ui, |ui| {
                 if ui.button(tr("Exportar CSV")).clicked() {
                     let h: Vec<&str> = header.iter().map(|x| x.as_str()).collect();
                     self.export("estabilidad", &h, rows);

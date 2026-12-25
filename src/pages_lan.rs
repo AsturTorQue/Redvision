@@ -66,7 +66,7 @@ impl NetApp {
         crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("1. En el otro equipo: modo servidor"), |ui| {
                 muted(ui, tr("Abre RedVisión en el otro equipo y activa aquí el servidor. Ese equipo esperará las pruebas."));
-                ui.horizontal(|ui| {
+                crate::widgets::row(ui, |ui| {
                     ui.label(tr("Puerto:"));
                     ui.add_enabled(!srv_running, egui::DragValue::new(&mut self.lan.port).range(1024..=65535));
                     if srv_running {
@@ -90,7 +90,7 @@ impl NetApp {
                 }
             });
             card(&mut c[1], tr("2. En este equipo: medir"), |ui| {
-                ui.horizontal(|ui| {
+                crate::widgets::row(ui, |ui| {
                     ui.label(tr("Servidor:"));
                     ui.add(egui::TextEdit::singleline(&mut self.lan.target).hint_text("192.168.1.20").desired_width(160.0));
                     if !hosts.is_empty() {
@@ -103,7 +103,7 @@ impl NetApp {
                         });
                     }
                 });
-                ui.horizontal(|ui| {
+                crate::widgets::row(ui, |ui| {
                     ui.label(tr("Duración:"));
                     ui.add(egui::DragValue::new(&mut self.lan.secs).range(3..=30).suffix(" s"));
                     ui.label(tr("Conexiones en paralelo:"));
@@ -129,7 +129,7 @@ impl NetApp {
             notice(ui, e, RED());
         }
         if running {
-            ui.horizontal(|ui| {
+            crate::widgets::row(ui, |ui| {
                 ui.spinner();
                 muted(ui, phase.clone());
             });
@@ -161,7 +161,7 @@ impl NetApp {
             (a.running, a.step.clone(), a.progress, a.findings.clone(), a.facts.clone(), a.score)
         };
         card(ui, "", |ui| {
-            ui.horizontal(|ui| {
+            crate::widgets::row(ui, |ui| {
                 let btn = egui::Button::new(RichText::new(tr("Diagnosticar la red")).strong().color(ON_ACCENT())).fill(ACCENT());
                 if ui.add_enabled(!running, btn).clicked() {
                     let info = lock(&self.info).clone();
@@ -182,14 +182,14 @@ impl NetApp {
         ui.add_space(6.0);
         crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("Salud de la red local"), |ui| {
-                ui.horizontal(|ui| {
+                crate::widgets::row(ui, |ui| {
                     gauge(ui, score.map(|s| s as f64), tr("de 100"), 130.0);
                     ui.vertical(|ui| {
                         ui.add_space(10.0);
                         for s in Sev::all() {
                             let n = findings.iter().filter(|f| f.sev == s).count();
                             if n > 0 {
-                                ui.horizontal(|ui| {
+                                crate::widgets::row(ui, |ui| {
                                     badge(ui, s.label(), sev_color(s));
                                     ui.label(tf("{} hallazgos", &[&n]));
                                 });
@@ -213,7 +213,7 @@ impl NetApp {
             for f in &findings {
                 egui::Frame::new().fill(CARD2()).corner_radius(8.0).inner_margin(10.0).show(ui, |ui| {
                     ui.set_width(ui.available_width());
-                    ui.horizontal(|ui| {
+                    crate::widgets::row(ui, |ui| {
                         badge(ui, f.sev.label(), sev_color(f.sev));
                         ui.label(RichText::new(&f.title).strong());
                     });

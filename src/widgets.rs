@@ -3,6 +3,17 @@ use crate::ids::Sev;
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Ui, Vec2};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+// ---------------------------------------------------------------- filas
+
+/// Como `ui.horizontal`, pero en el móvil lo que no cabe pasa a la línea siguiente.
+pub fn row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> egui::InnerResponse<R> {
+    if crate::android::mobile() {
+        ui.horizontal_wrapped(add)
+    } else {
+        ui.horizontal(add)
+    }
+}
+
 // ---------------------------------------------------------------- columnas adaptables
 
 /// Como `ui.columns`, pero si no caben (pantalla de móvil, interfaz muy grande) las
@@ -11,7 +22,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 pub fn columns<R>(ui: &mut Ui, n: usize, add: impl FnOnce(&mut [Ui]) -> R) -> R {
     let spacing = ui.spacing().item_spacing.x;
     let width = ui.available_width();
-    let min_w = if n >= 4 { 150.0 } else { 300.0 };
+    let min_w = if n >= 4 { 160.0 } else { 300.0 };
     let per_row = (((width + spacing) / (min_w + spacing)).floor() as usize).clamp(1, n.max(1));
     if per_row >= n {
         return ui.columns(n, add);
@@ -173,6 +184,17 @@ pub fn apply_style(ctx: &egui::Context) {
         s.text_styles.insert(egui::TextStyle::Button, FontId::proportional(14.0));
         s.text_styles.insert(egui::TextStyle::Heading, FontId::proportional(22.0));
         s.text_styles.insert(egui::TextStyle::Monospace, FontId::monospace(12.5));
+        if crate::android::mobile() {
+            // Dedos en vez de ratón: botones y casillas más grandes y más aire entre ellos
+            s.spacing.item_spacing = Vec2::new(10.0, 10.0);
+            s.spacing.button_padding = Vec2::new(14.0, 9.0);
+            s.spacing.interact_size = Vec2::new(44.0, 38.0);
+            s.spacing.icon_width = 22.0;
+            s.spacing.icon_width_inner = 12.0;
+            s.spacing.scroll.bar_width = 6.0;
+            s.text_styles.insert(egui::TextStyle::Body, FontId::proportional(15.0));
+            s.text_styles.insert(egui::TextStyle::Button, FontId::proportional(15.0));
+        }
     });
 }
 
@@ -247,7 +269,9 @@ pub fn stat(ui: &mut Ui, label: &str, value: &str, color: Color32, sub: &str) {
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.label(RichText::new(label).color(MUTED()).size(12.5));
-            ui.label(RichText::new(value).color(color).size(24.0).strong());
+            // La cifra siempre en una línea: si no cabe, se escribe más pequeña
+            let fit = ui.available_width() / (value.chars().count().max(1) as f32 * 0.6);
+            ui.add(egui::Label::new(RichText::new(value).color(color).size(fit.clamp(13.0, 24.0)).strong()).truncate());
             if !sub.is_empty() {
                 ui.label(RichText::new(sub).color(MUTED()).size(12.0));
             }

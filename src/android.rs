@@ -9,6 +9,29 @@ use std::sync::OnceLock;
 
 pub const ANDROID: bool = cfg!(target_os = "android");
 
+/// Interfaz táctil (Android; o REDVISION_MOBILE=1 para probarla en el escritorio).
+pub fn mobile() -> bool {
+    static M: OnceLock<bool> = OnceLock::new();
+    *M.get_or_init(|| ANDROID || std::env::var_os("REDVISION_MOBILE").is_some())
+}
+
+/// Lo pone el arranque de Android: espacio (en píxeles) que ocupan arriba la barra de estado
+/// y abajo la barra de navegación del sistema.
+pub static INSETS: OnceLock<fn() -> (f32, f32)> = OnceLock::new();
+
+/// Márgenes en puntos para no dibujar debajo de las barras del sistema (arriba, abajo).
+pub fn safe_insets(pixels_per_point: f32) -> (f32, f32) {
+    if !mobile() {
+        return (0.0, 0.0);
+    }
+    let (t, b) = INSETS.get().map(|f| f()).unwrap_or((0.0, 0.0));
+    let ppp = pixels_per_point.max(0.5);
+    // Si el sistema no lo dice, lo típico: barra de estado y barra de 3 botones
+    let top = if t > 0.0 { t / ppp } else { 30.0 };
+    let bottom = if b > 0.0 { b / ppp } else { 48.0 };
+    (top, bottom)
+}
+
 /// Lo pone el arranque de Android: enseña (true) u oculta (false) el teclado del teléfono.
 pub static KEYBOARD: OnceLock<fn(bool)> = OnceLock::new();
 

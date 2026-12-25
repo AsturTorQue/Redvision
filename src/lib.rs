@@ -56,6 +56,16 @@ fn soft_keyboard(show: bool) {
     }
 }
 
+/// Píxeles que tapan las barras del sistema: arriba (estado) y abajo (navegación).
+fn insets() -> (f32, f32) {
+    let Some(a) = APP.get() else { return (0.0, 0.0) };
+    let r = a.content_rect();
+    let h = a.native_window().map(|w| w.height()).unwrap_or(0);
+    let top = r.top.max(0) as f32;
+    let bottom = if h > 0 && r.bottom > 0 && r.bottom < h { (h - r.bottom) as f32 } else { 0.0 };
+    (top, bottom)
+}
+
 fn log_error(msg: &str) {
     use std::io::Write;
     let _ = std::fs::create_dir_all(config::dir());
@@ -75,6 +85,7 @@ fn android_main(app: AndroidApp) {
     std::panic::set_hook(Box::new(|info| log_error(&format!("Error interno: {}", info))));
     let _ = APP.set(app.clone());
     let _ = android::KEYBOARD.set(soft_keyboard);
+    let _ = android::INSETS.set(insets);
     // Preguntar por root al empezar, en segundo plano: así el aviso de Magisk/KernelSU sale
     // una sola vez y la interfaz no se queda esperando.
     std::thread::spawn(|| {
