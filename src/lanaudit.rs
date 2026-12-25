@@ -70,7 +70,7 @@ impl Ctx {
 
 /// Velocidad del enlace, dúplex, señal Wi-Fi y errores de la interfaz (lo que el sistema deja ver).
 fn link_checks(c: &mut Ctx, iface: &str) {
-    if cfg!(target_os = "linux") && !iface.is_empty() {
+    if cfg!(any(target_os = "linux", target_os = "android")) && !iface.is_empty() {
         let base = format!("/sys/class/net/{}", iface);
         let wireless = std::path::Path::new(&format!("{}/wireless", base)).exists()
             || std::fs::read_to_string("/proc/net/wireless").map(|t| t.contains(&format!("{}:", iface))).unwrap_or(false);
@@ -99,7 +99,7 @@ fn link_checks(c: &mut Ctx, iface: &str) {
             }
         }
         if wireless {
-            if let Ok(t) = std::fs::read_to_string("/proc/net/wireless") {
+            if let Some(t) = crate::android::read_sys("/proc/net/wireless") {
                 if let Some(l) = t.lines().find(|l| l.trim_start().starts_with(&format!("{}:", iface))) {
                     let f: Vec<&str> = l.split_whitespace().collect();
                     if let Some(dbm) = f.get(3).and_then(|x| x.trim_end_matches('.').parse::<f64>().ok()) {
@@ -118,7 +118,7 @@ fn link_checks(c: &mut Ctx, iface: &str) {
                 }
             }
         }
-        if let Ok(txt) = std::fs::read_to_string("/proc/net/dev") {
+        if let Some(txt) = crate::android::read_sys("/proc/net/dev") {
             if let Some(l) = txt.lines().find(|l| l.trim_start().starts_with(&format!("{}:", iface))) {
                 let f: Vec<u64> = l.split(':').nth(1).unwrap_or("").split_whitespace().filter_map(|x| x.parse().ok()).collect();
                 if f.len() >= 12 {
@@ -166,8 +166,8 @@ fn link_checks(c: &mut Ctx, iface: &str) {
 }
 
 fn default_routes() -> usize {
-    if cfg!(target_os = "linux") {
-        std::fs::read_to_string("/proc/net/route")
+    if cfg!(any(target_os = "linux", target_os = "android")) {
+        crate::android::read_sys("/proc/net/route")
             .map(|t| t.lines().skip(1).filter(|l| l.split_whitespace().nth(1) == Some("00000000")).count())
             .unwrap_or(0)
     } else if cfg!(windows) {
@@ -181,7 +181,7 @@ fn default_routes() -> usize {
 
 /// Interfaces (sin loopback) con una dirección en la misma red que la nuestra.
 fn same_subnet_ifaces(local: Ipv4Addr, prefix: u8) -> Vec<String> {
-    if !cfg!(target_os = "linux") {
+    if !cfg!(any(target_os = "linux", target_os = "android")) {
         return Vec::new();
     }
     let m = mask(prefix);

@@ -111,7 +111,7 @@ impl NetApp {
         };
         ui.add_space(8.0);
         // Resumen
-        ui.columns(5, |c| {
+        crate::widgets::columns(ui, 5, |c| {
             let sc = a.score;
             stat(&mut c[0], tr("Estabilidad"), &format!("{}/100", sc), if sc >= 80 { GREEN() } else if sc >= 50 { ORANGE() } else { RED() }, if running { tr("en curso…") } else { tr("resultado final") });
             stat(&mut c[1], tr("Cortes"), &a.outages.len().to_string(), if a.outages.is_empty() { GREEN() } else { RED() }, &a.outages.iter().map(|o| o.len).max().map(|m| tf("el más largo {} s", &[&m])).unwrap_or_else(|| tr("ninguno").into()));
@@ -130,7 +130,7 @@ impl NetApp {
         let target_v: Vec<Option<f64>> = s.hops.iter().find(|h| h.is_target).map(|h| h.samples.iter().map(|x| x.1).collect()).unwrap_or_default();
         let gw_v: Vec<Option<f64>> = gw_idx.map(|i| s.hops[i].samples.iter().map(|x| x.1).collect()).unwrap_or_default();
         let bw_v: Vec<Option<f64>> = s.bw.iter().map(|b| Some(b.1 * 8.0)).collect();
-        ui.columns(2, |c| {
+        crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("Latencia en el tiempo"), |ui| {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(tr("— destino")).color(ACCENT()));

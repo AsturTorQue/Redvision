@@ -150,7 +150,7 @@ impl NetApp {
         }
         ui.add_space(6.0);
         let cur_ssid = r.current.as_ref().map(|c| c.ssid.clone());
-        ui.columns(2, |c| {
+        crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("Tu conexión Wi-Fi"), |ui| match &r.current {
                 None => muted(ui, tr("No estás conectado a ninguna red Wi-Fi.")),
                 Some(l) => {
@@ -211,7 +211,7 @@ impl NetApp {
         });
         ui.add_space(6.0);
         let aps: Vec<&Ap> = r.aps.iter().collect();
-        ui.columns(2, |c| {
+        crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("Espectro 2.4 GHz"), |ui| spectrum(ui, &aps, Band::G24, cur_ssid.as_deref()));
             card(&mut c[1], tr("Espectro 5 GHz"), |ui| spectrum(ui, &aps, Band::G5, cur_ssid.as_deref()));
         });

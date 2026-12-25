@@ -62,7 +62,7 @@ impl NetApp {
         page_title(ui, tr("Herramientas"), tr("Utilidades rápidas para la red"));
         let pub_running = self.pubip_running.load(Ordering::Relaxed);
         let pub_result = lock(&self.pubip).clone();
-        ui.columns(2, |c| {
+        crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("Mi IP pública"), |ui| {
                 ui.horizontal(|ui| {
                     let btn = egui::Button::new(RichText::new(tr("Consultar IP pública")).strong().color(ON_ACCENT())).fill(ACCENT());
@@ -123,7 +123,7 @@ impl NetApp {
         ui.add_space(8.0);
         let hosts_with_mac: Vec<(String, String)> =
             lock(&self.subnet).hosts.iter().filter(|h| !h.mac.is_empty()).map(|h| (h.ip.to_string(), h.mac.clone())).collect();
-        ui.columns(2, |c| {
+        crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("Encender equipos a distancia (Wake-on-LAN)"), |ui| {
                 ui.horizontal(|ui| {
                     ui.label(tr("MAC del equipo:"));
@@ -277,7 +277,7 @@ impl NetApp {
             self.tx.arp = arp_table();
             self.tx.arp_loaded = true;
         }
-        ui.columns(2, |c| {
+        crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("Tamaño máximo de paquete (MTU de la ruta)"), |ui| {
                 ui.horizontal(|ui| {
                     ui.label(tr("Destino:"));
@@ -465,7 +465,7 @@ impl NetApp {
 
     pub(crate) fn page_settings(&mut self, ui: &mut Ui, ctx: &egui::Context) {
         page_title(ui, tr("Ajustes"), tr("Idioma, aspecto y preferencias (se guardan solas)"));
-        ui.columns(2, |c| {
+        crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("Idioma"), |ui| {
                 for (i, (_, name)) in crate::i18n::LANGS.iter().enumerate() {
                     if ui.radio_value(&mut self.settings.lang, i, *name).changed() {
@@ -496,7 +496,7 @@ impl NetApp {
             });
         });
         ui.add_space(8.0);
-        ui.columns(2, |c| {
+        crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("Tamaño de la interfaz"), |ui| {
                 // Botones en lugar de un deslizador: al cambiar el tamaño se redibuja todo y un
                 // deslizador quedaría bajo el ratón en otra posición y seguiría cambiando.

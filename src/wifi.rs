@@ -381,7 +381,9 @@ fn scan_macos() -> ScanResult {
 }
 
 pub fn scan(rescan: bool) -> ScanResult {
-    let mut r = if cfg!(windows) {
+    let mut r = if crate::android::ANDROID {
+        crate::android::scan_wifi(rescan)
+    } else if cfg!(windows) {
         scan_windows()
     } else if cfg!(target_os = "macos") {
         scan_macos()

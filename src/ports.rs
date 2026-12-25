@@ -93,10 +93,10 @@ fn split_addr(s: &str, dot_style: bool) -> (String, u16) {
 
 pub fn connections() -> Vec<Conn> {
     let mut v = Vec::new();
-    if cfg!(target_os = "linux") {
+    if cfg!(any(target_os = "linux", target_os = "android")) {
         let inodes = linux_inode_map();
         for (file, proto) in [("tcp", "TCP"), ("tcp6", "TCP6"), ("udp", "UDP"), ("udp6", "UDP6")] {
-            let Ok(txt) = std::fs::read_to_string(format!("/proc/net/{}", file)) else { continue };
+            let Some(txt) = crate::android::read_sys(&format!("/proc/net/{}", file)) else { continue };
             for l in txt.lines().skip(1) {
                 let t: Vec<&str> = l.split_whitespace().collect();
                 if t.len() < 10 {

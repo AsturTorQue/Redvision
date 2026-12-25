@@ -2,6 +2,7 @@
 //! RedVisión: analizador de red de escritorio para Linux, Windows y macOS.
 use eframe::egui;
 
+mod android;
 mod app;
 mod capture;
 mod config;
@@ -82,6 +83,13 @@ fn run(screenshot: Option<std::path::PathBuf>, gfx: Gfx) -> eframe::Result<()> {
         .with_min_inner_size([1000.0, 640.0])
         .with_title("RedVisión — Analizador de red")
         .with_app_id(desktop::APP_ID);
+    // Para las comprobaciones: REDVISION_SIZE=400x800 abre la ventana con ese tamaño (vista de móvil)
+    if let Some((w, h)) = std::env::var("REDVISION_SIZE").ok().and_then(|s| {
+        let (w, h) = s.split_once('x')?;
+        Some((w.trim().parse::<f32>().ok()?, h.trim().parse::<f32>().ok()?))
+    }) {
+        viewport = viewport.with_inner_size([w, h]).with_min_inner_size([320.0, 400.0]);
+    }
     if screenshot.is_none() {
         desktop::register();
     }

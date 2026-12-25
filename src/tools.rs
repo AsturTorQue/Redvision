@@ -157,9 +157,8 @@ fn csv_cell(s: &str) -> String {
 
 /// Guarda una tabla como CSV en la carpeta personal y devuelve la ruta.
 pub fn export_csv(name: &str, header: &[&str], rows: &[Vec<String>]) -> Result<PathBuf, String> {
-    let home = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).unwrap_or_else(|_| ".".into());
     let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
-    let path = PathBuf::from(home).join(format!("RedVision-{}-{}.csv", name, stamp));
+    let path = crate::android::export_dir().join(format!("RedVision-{}-{}.csv", name, stamp));
     let mut out = String::from("\u{feff}");
     out.push_str(&header.iter().map(|h| csv_cell(h)).collect::<Vec<_>>().join(","));
     out.push('\n');

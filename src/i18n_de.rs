@@ -565,4 +565,13 @@ pub const DE: &[&str] = &[
     "beim Download",
     "Hop",
     "Stabilitätstest",
+    "Unter Android braucht die WLAN-Suche Root. Ohne Root sieht man nur das verbundene Netz in den Telefoneinstellungen.",
+    "Das Telefon hat keine WLAN-Netze geliefert. Prüfen, ob WLAN und Standort eingeschaltet sind.",
+    "Pakete aufzeichnen braucht unter Android Root.",
+    "Prüfen, ob tcpdump auf dem Telefon vorhanden ist (z. B. über ein Magisk-Modul).",
+    "Root: Zusatzfunktionen aktiv",
+    "Ohne Root: Grundfunktionen",
+    "Auf einem gerooteten Telefon werden Paketaufzeichnung, offene Verbindungen, ARP-Tabelle (Hersteller) und WLAN-Suche aktiviert.",
+    "Ohne Root zeigt Android die Verbindungen und offenen Ports des Telefons nicht an. Der Portscanner für andere Geräte funktioniert.",
+    "Ohne Root findet der Scan die Geräte, aber nicht ihre MAC-Adressen oder Hersteller.",
 ];

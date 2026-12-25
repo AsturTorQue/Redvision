@@ -1223,6 +1223,15 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("descargando", "downloading", "baixando"),
     ("Salto", "Hop", "Salto"),
     ("Prueba de estabilidad", "Stability test", "Teste de estabilidade"),
+    ("En Android, buscar redes Wi-Fi necesita root. Sin root solo se puede ver la red a la que estás conectado desde los ajustes del teléfono.", "On Android, scanning for Wi-Fi networks needs root. Without root you can only see the network you're connected to in the phone's settings.", "No Android, procurar redes Wi-Fi precisa de root. Sem root só é possível ver a rede conectada nas configurações do telefone."),
+    ("El teléfono no devolvió redes Wi-Fi. Comprueba que el Wi-Fi y la ubicación estén activados.", "The phone returned no Wi-Fi networks. Check that Wi-Fi and location are turned on.", "O telefone não retornou redes Wi-Fi. Verifique se o Wi-Fi e a localização estão ativados."),
+    ("Capturar paquetes en Android necesita root.", "Capturing packets on Android needs root.", "Capturar pacotes no Android precisa de root."),
+    ("Comprueba que el teléfono tenga tcpdump (por ejemplo con un módulo de Magisk).", "Check that the phone has tcpdump (for example through a Magisk module).", "Verifique se o telefone tem tcpdump (por exemplo com um módulo do Magisk)."),
+    ("Root: funciones extra activadas", "Root: extra features on", "Root: funções extras ativadas"),
+    ("Sin root: funciones básicas", "No root: basic features", "Sem root: funções básicas"),
+    ("Con un teléfono con root se activan la captura de paquetes, las conexiones abiertas, la tabla ARP (fabricantes) y la búsqueda de redes Wi-Fi.", "On a rooted phone, packet capture, open connections, the ARP table (manufacturers) and Wi-Fi scanning are turned on.", "Em um telefone com root ativam-se a captura de pacotes, as conexões abertas, a tabela ARP (fabricantes) e a busca de redes Wi-Fi."),
+    ("Sin root, Android no deja ver las conexiones ni los puertos abiertos del teléfono. El escáner de puertos de otros equipos sí funciona.", "Without root, Android doesn't let you see the phone's connections or open ports. The port scanner for other devices does work.", "Sem root, o Android não deixa ver as conexões nem as portas abertas do telefone. O scanner de portas de outros dispositivos funciona."),
+    ("Sin root, el escaneo encuentra los equipos pero no sus direcciones MAC ni el fabricante.", "Without root, the scan finds devices but not their MAC addresses or manufacturer.", "Sem root, a varredura encontra os dispositivos, mas não seus endereços MAC nem o fabricante."),
 ];
 
 #[cfg(test)]

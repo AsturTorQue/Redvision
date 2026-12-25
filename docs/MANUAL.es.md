@@ -16,6 +16,7 @@ Descarga el paquete de tu sistema desde la sección Releases del repositorio:
 - **Windows**: el instalador `setup.exe` o la versión portable `.exe`.
 - **Equipos ARM**: elige los archivos que llevan `aarch64`/`arm64` en el nombre (Linux en Raspberry Pi 4/5 o portátiles ARM; Windows en ARM, como los Snapdragon o Surface Pro X). Los demás son para procesadores Intel/AMD (`x86_64`/`x64`/`amd64`).
 - **macOS**: el `.dmg` de tu procesador (Apple Silicon o Intel). Arrástralo a Aplicaciones.
+- **Android**: el `.apk` (ver «RedVisión en Android»).
 
 La app no está firmada digitalmente. La primera vez:
 
@@ -23,6 +24,21 @@ La app no está firmada digitalmente. La primera vez:
 - En **macOS**, abre la app con clic derecho y elige «Abrir».
 
 Al arrancar, RedVisión detecta tu dirección IP, la puerta de enlace (el router), los servidores DNS y el idioma del sistema. Casi todo funciona sin permisos especiales; solo la **captura de paquetes en vivo** los necesita (ver «Captura de paquetes»).
+
+## RedVisión en Android
+
+Hay una versión para teléfonos y tabletas Android (64 bits, Android 8 o superior): el archivo `RedVision-x.y.z-android-arm64.apk` de Releases. Descárgalo en el móvil, ábrelo y acepta «instalar apps de origen desconocido» para tu navegador o gestor de archivos.
+
+En pantallas estrechas el menú de apartados se abre con el botón de tres rayas de arriba a la izquierda. Los informes, las capturas y los CSV se guardan en la carpeta **Descargas/RedVision** del teléfono.
+
+Lo que puede hacer depende de si el teléfono tiene **root** (el pie del menú lo indica):
+
+- **Sin root (funciones básicas)**: panel, escaneo de la red (sin MAC ni fabricante), escáner de puertos de otros equipos, latencia y pérdida, ruta hasta un destino, estabilidad de la conexión, calidad (QoE), análisis DNS, vulnerabilidades de la red, certificados HTTPS, velocidad entre equipos y herramientas (whois, contraseñas filtradas...).
+- **Con root (funciones extra)**: además, captura y análisis de paquetes (necesita `tcpdump` en el teléfono, por ejemplo con un módulo de Magisk), detección de intrusos sobre el tráfico capturado, las conexiones y puertos abiertos del propio teléfono, la tabla ARP con MAC y fabricante de cada equipo, la búsqueda de redes Wi-Fi cercanas con su canal y señal, los servidores DNS reales y la puerta de enlace exacta.
+
+La primera vez, Magisk o KernelSU preguntan si das permiso de root a RedVisión. Si lo deniegas, la app sigue funcionando con las funciones básicas.
+
+En Android no tiene sentido «Seguridad de este equipo» (cifrado del disco, cortafuegos...): esas comprobaciones son del ordenador y en el móvil salen como «no se pudo comprobar».
 
 ## La ventana
 

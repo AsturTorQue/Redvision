@@ -259,6 +259,10 @@ mod tests {
 /// Abre un archivo con el programa predeterminado del sistema.
 pub fn open_path(p: &std::path::Path) {
     let s = p.to_string_lossy().to_string();
+    if crate::android::ANDROID {
+        // En Android no hay un «abrir con» desde aquí: la ruta se muestra en pantalla
+        return;
+    }
     let _ = if cfg!(windows) {
         command("explorer").arg(&s).spawn()
     } else if cfg!(target_os = "macos") {
@@ -269,10 +273,9 @@ pub fn open_path(p: &std::path::Path) {
 }
 
 pub fn save(html: &str, hostname: &str) -> Result<PathBuf, String> {
-    let home = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).unwrap_or_else(|_| ".".into());
     let stamp = chrono::Local::now().format("%Y%m%d-%H%M");
     let safe: String = hostname.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
-    let path = PathBuf::from(home).join(format!("RedVision-informe-{}-{}.html", safe, stamp));
+    let path = crate::android::export_dir().join(format!("RedVision-informe-{}-{}.html", safe, stamp));
     std::fs::write(&path, html).map_err(|e| e.to_string())?;
     Ok(path)
 }

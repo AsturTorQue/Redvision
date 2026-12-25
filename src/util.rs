@@ -214,6 +214,7 @@ pub fn os_name() -> String {
         "linux" => "Linux".into(),
         "windows" => "Windows".into(),
         "macos" => "macOS".into(),
+        "android" => "Android".into(),
         o => o.into(),
     }
 }
@@ -221,6 +222,11 @@ pub fn os_name() -> String {
 pub fn hostname() -> String {
     if let Ok(h) = std::env::var("COMPUTERNAME") {
         return h;
+    }
+    if crate::android::ANDROID {
+        if let Some(m) = run("getprop", &["ro.product.model"]).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+            return m;
+        }
     }
     if let Ok(h) = std::fs::read_to_string("/etc/hostname") {
         let h = h.trim();
@@ -279,8 +285,8 @@ pub fn subnet_hosts(ip: Ipv4Addr, prefix: u8) -> Vec<Ipv4Addr> {
 
 fn prefix_of(ip: Ipv4Addr) -> Option<(u8, String)> {
     let ips = ip.to_string();
-    if cfg!(target_os = "linux") {
-        let out = run("ip", &["-o", "-4", "addr", "show"])?;
+    if cfg!(any(target_os = "linux", target_os = "android")) {
+        let out = crate::android::run_sys("ip", &["-o", "-4", "addr", "show"]).or_else(|| run("ip", &["-o", "-4", "addr", "show"]))?;
         let pre = format!("{}/", ips);
         for line in out.lines() {
             let toks: Vec<&str> = line.split_whitespace().collect();
@@ -340,6 +346,11 @@ fn prefix_of(ip: Ipv4Addr) -> Option<(u8, String)> {
 }
 
 pub fn gateway() -> Option<Ipv4Addr> {
+    if crate::android::ANDROID {
+        // En Android la ruta por defecto suele estar en otra tabla: probar ambas
+        let main = crate::android::read_sys("/proc/net/route").and_then(|t| gateway_from_route(&t));
+        return main.or_else(crate::android::gateway);
+    }
     if cfg!(target_os = "linux") {
         let txt = std::fs::read_to_string("/proc/net/route").ok()?;
         for l in txt.lines().skip(1) {
@@ -375,7 +386,24 @@ pub fn gateway() -> Option<Ipv4Addr> {
     }
 }
 
+fn gateway_from_route(txt: &str) -> Option<Ipv4Addr> {
+    for l in txt.lines().skip(1) {
+        let t: Vec<&str> = l.split_whitespace().collect();
+        if t.len() > 2 && t[1] == "00000000" {
+            if let Ok(v) = u32::from_str_radix(t[2], 16) {
+                if v != 0 {
+                    return Some(Ipv4Addr::from(v.to_le_bytes()));
+                }
+            }
+        }
+    }
+    None
+}
+
 pub fn dns_servers() -> Vec<IpAddr> {
+    if crate::android::ANDROID {
+        return crate::android::dns_servers();
+    }
     let mut v = Vec::new();
     if cfg!(windows) {
         if let Some(out) = run("ipconfig", &["/all"]) {
@@ -410,6 +438,9 @@ pub fn dns_servers() -> Vec<IpAddr> {
 }
 
 pub fn is_admin() -> bool {
+    if crate::android::ANDROID {
+        return crate::android::is_root();
+    }
     #[cfg(unix)]
     {
         unsafe { libc::geteuid() == 0 }
@@ -463,8 +494,8 @@ pub fn detect() -> NetInfo {
 /// Tabla ARP del sistema: (IP, MAC).
 pub fn arp_table() -> Vec<(Ipv4Addr, String)> {
     let mut v = Vec::new();
-    if cfg!(target_os = "linux") {
-        if let Ok(txt) = std::fs::read_to_string("/proc/net/arp") {
+    if cfg!(any(target_os = "linux", target_os = "android")) {
+        if let Some(txt) = crate::android::read_sys("/proc/net/arp") {
             for l in txt.lines().skip(1) {
                 let t: Vec<&str> = l.split_whitespace().collect();
                 if t.len() >= 4 {

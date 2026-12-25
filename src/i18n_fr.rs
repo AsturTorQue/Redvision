@@ -565,4 +565,13 @@ pub const FR: &[&str] = &[
     "en téléchargement",
     "Saut",
     "Test de stabilité",
+    "Sur Android, rechercher des réseaux Wi-Fi nécessite le root. Sans root, seul le réseau connecté est visible dans les réglages du téléphone.",
+    "Le téléphone n'a renvoyé aucun réseau Wi-Fi. Vérifiez que le Wi-Fi et la localisation sont activés.",
+    "Capturer des paquets sur Android nécessite le root.",
+    "Vérifiez que le téléphone dispose de tcpdump (par exemple via un module Magisk).",
+    "Root : fonctions supplémentaires activées",
+    "Sans root : fonctions de base",
+    "Sur un téléphone rooté, la capture de paquets, les connexions ouvertes, la table ARP (fabricants) et la recherche Wi-Fi sont activées.",
+    "Sans root, Android ne permet pas de voir les connexions ni les ports ouverts du téléphone. Le scanner de ports des autres appareils fonctionne.",
+    "Sans root, l'analyse trouve les appareils mais pas leurs adresses MAC ni le fabricant.",
 ];

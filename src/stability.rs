@@ -123,8 +123,10 @@ fn route(target: &str, stop: &AtomicBool) -> Vec<(u32, Option<Ipv4Addr>)> {
         vec![("traceroute", vec!["-n", "-q", "1", "-w", "1", "-m", "20", target]), ("tracepath", vec!["-n", "-m", "20", target])]
     };
     let mut hops: Vec<(u32, Option<Ipv4Addr>)> = Vec::new();
+    let mut started = false;
     for (prog, args) in candidates {
         let Ok(mut child) = command(prog).args(&args).stdout(Stdio::piped()).stderr(Stdio::null()).spawn() else { continue };
+        started = true;
         let t0 = Instant::now();
         if let Some(out) = child.stdout.take() {
             for line in BufReader::new(out).lines().map_while(Result::ok) {
@@ -149,6 +151,11 @@ fn route(target: &str, stop: &AtomicBool) -> Vec<(u32, Option<Ipv4Addr>)> {
         let _ = child.kill();
         let _ = child.wait();
         break;
+    }
+    if !started {
+        // Sin traceroute (Android): la ruta se averigua con ping
+        ping::trace_with_ping(target, 20, stop, |h| hops.push((h.n, h.ip)));
+        hops.retain(|h| h.1.map(|i| i.to_string()) != Some(target.to_string()));
     }
     hops.sort_by_key(|h| h.0);
     // Quita los saltos sin respuesta del final (el destino se añade aparte)

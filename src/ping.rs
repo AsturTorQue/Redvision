@@ -239,6 +239,43 @@ pub fn parse_hop(line: &str) -> Option<Hop> {
     Some(Hop { n, ip, rtt })
 }
 
+/// Un salto de la ruta con `ping -t TTL` (para sistemas sin traceroute, como Android).
+/// Devuelve la IP que respondió, el tiempo y si ya es el destino.
+pub fn ping_hop(target: &str, ttl: u32) -> (Option<std::net::Ipv4Addr>, Option<f64>, bool) {
+    let t0 = Instant::now();
+    let ttl_s = ttl.to_string();
+    let Ok(o) = command("ping").args(["-c", "1", "-W", "1", "-t", &ttl_s, target]).env("LC_ALL", "C").output() else { return (None, None, false) };
+    let out = String::from_utf8_lossy(&o.stdout).to_string();
+    let ms = t0.elapsed().as_secs_f64() * 1000.0;
+    for l in out.lines() {
+        if !l.contains("icmp_seq") {
+            continue;
+        }
+        let ip = ipv4s_in(l).into_iter().next();
+        if l.contains("bytes") && l.contains("ttl=") {
+            return (ip, parse_ping(&out).or(Some(ms)), true);
+        }
+        // «From 192.168.1.1 icmp_seq=1 Time to live exceeded»
+        return (ip, ip.map(|_| ms), false);
+    }
+    (None, None, false)
+}
+
+/// Ruta completa con ping, salto a salto, hasta llegar o hasta `max` saltos.
+pub fn trace_with_ping(target: &str, max: u32, stop: &AtomicBool, mut each: impl FnMut(Hop)) {
+    let ip = resolve(target).map(|i| i.to_string()).unwrap_or_else(|| target.to_string());
+    for ttl in 1..=max {
+        if stop.load(Ordering::Relaxed) {
+            break;
+        }
+        let (hop_ip, rtt, reached) = ping_hop(&ip, ttl);
+        each(Hop { n: ttl, ip: hop_ip, rtt });
+        if reached {
+            break;
+        }
+    }
+}
+
 pub fn start_trace(state: Shared<TraceState>, target: String, ctx: egui::Context) {
     {
         let mut s = lock(&state);
@@ -278,6 +315,18 @@ pub fn start_trace(state: Shared<TraceState>, target: String, ctx: egui::Context
             let _ = child.wait();
             break;
         }
+        if !started && run("ping", &["-c", "1", "-W", "1", "127.0.0.1"]).is_some() {
+            // Sin traceroute (Android y algunos sistemas mínimos): la ruta se hace con ping
+            started = true;
+            let never = AtomicBool::new(false);
+            trace_with_ping(&target, 30, &never, |h| {
+                let mut s = lock(&state);
+                s.raw.push(format!("{:>2}  {}  {}", h.n, h.ip.map(|i| i.to_string()).unwrap_or("*".into()), h.rtt.map(|r| format!("{:.1} ms", r)).unwrap_or_default()));
+                s.hops.push(h);
+                drop(s);
+                ctx.request_repaint();
+            });
+        }
         let mut s = lock(&state);
         if !started {
             s.error = Some(tr("No se encontró «traceroute» ni «tracepath» en el sistema. Instálalo para ver la ruta.").into());
@@ -285,4 +334,19 @@ pub fn start_trace(state: Shared<TraceState>, target: String, ctx: egui::Context
         s.running = false;
         ctx.request_repaint();
     });
+}
+
+#[cfg(test)]
+mod trace_tests {
+    #[test]
+    #[ignore]
+    fn ping_trace_live() {
+        let never = std::sync::atomic::AtomicBool::new(false);
+        let mut hops = Vec::new();
+        super::trace_with_ping("1.1.1.1", 15, &never, |h| hops.push(h));
+        for h in &hops {
+            println!("{} {:?} {:?}", h.n, h.ip, h.rtt);
+        }
+        assert!(hops.last().and_then(|h| h.ip).map(|i| i.to_string()) == Some("1.1.1.1".into()));
+    }
 }

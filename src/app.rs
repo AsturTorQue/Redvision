@@ -135,6 +135,8 @@ pub struct NetApp {
     pub(crate) wifi_auto: bool,
     pub(crate) logo: egui::TextureHandle,
     pub(crate) elevate: Shared<crate::elevate::ElevateState>,
+    /// En pantallas estrechas (móvil) el menú de apartados se abre y se cierra.
+    nav_open: bool,
     pub(crate) alert_mark: f64,
     pub(crate) host_audit: Shared<crate::lanaudit::LanAudit>,
     pub(crate) pwned: Shared<crate::pwned::PwnedState>,
@@ -218,7 +220,7 @@ impl NetApp {
             capture: shared(CaptureState::default()),
             cap_ctl: CaptureCtl::default(),
             cap_ifaces: capture::list_interfaces(),
-            cap_iface: if cfg!(target_os = "linux") { "any".into() } else { String::new() },
+            cap_iface: if cfg!(any(target_os = "linux", target_os = "android")) { "any".into() } else { String::new() },
             cap_file: String::new(),
             cap_save: default_save_path(),
             cap_filter: String::new(),
@@ -268,6 +270,7 @@ impl NetApp {
             wifi_auto: false,
             logo: load_logo(&cc.egui_ctx),
             elevate: shared(Default::default()),
+            nav_open: false,
             alert_mark,
             host_audit: shared(Default::default()),
             pwned: shared(Default::default()),
@@ -426,7 +429,14 @@ impl NetApp {
             let info = lock(&self.info).clone();
             ui.label(RichText::new(info.local_ip.map(|i| format!("IP {}", i)).unwrap_or(tr("Detectando red…").into())).color(MUTED()).size(12.0));
             ui.label(RichText::new(format!("{} · {}", info.os, info.hostname)).color(MUTED()).size(12.0));
-            if info.admin {
+            if crate::android::ANDROID {
+                if info.admin {
+                    ui.label(RichText::new(tr("Root: funciones extra activadas")).color(GREEN()).size(12.0));
+                } else {
+                    ui.label(RichText::new(tr("Sin root: funciones básicas")).color(AMBER()).size(12.0));
+                    ui.add(egui::Label::new(RichText::new(tr("Con un teléfono con root se activan la captura de paquetes, las conexiones abiertas, la tabla ARP (fabricantes) y la búsqueda de redes Wi-Fi.")).color(MUTED()).size(11.0)).wrap());
+                }
+            } else if info.admin {
                 ui.label(RichText::new(tr("Permisos de administrador")).color(GREEN()).size(12.0));
             } else if crate::elevate::has_capture_capability() {
                 ui.label(RichText::new(tr("Permiso de captura concedido")).color(GREEN()).size(12.0));
@@ -489,6 +499,7 @@ impl NetApp {
             if resp.clicked() {
                 self.export_msg = None;
                 self.tab = *tab;
+                self.nav_open = false;
             }
         }
     }
@@ -518,19 +529,56 @@ impl eframe::App for NetApp {
             });
             self.saved = self.settings.clone();
         }
-        egui::SidePanel::left("nav")
-            .exact_width(226.0)
-            .resizable(false)
-            .frame(egui::Frame::new().fill(BG()).inner_margin(egui::Margin::symmetric(10, 4)))
-            .show(ctx, |ui| self.sidebar(ui));
+        // Teclado en pantalla (Android) cuando hay un campo de texto activo
+        crate::android::keyboard(ctx.wants_keyboard_input());
+        // Pantalla estrecha (teléfono): barra arriba con botón de menú, y el menú solo al pulsarlo
+        let width = ctx.screen_rect().width();
+        let narrow = width < 760.0;
+        if narrow {
+            egui::TopBottomPanel::top("mnav")
+                .frame(egui::Frame::new().fill(BG()).inner_margin(egui::Margin::symmetric(10, 6)))
+                .show(ctx, |ui| {
+                    ui.horizontal(|ui| {
+                        let (r, resp) = ui.allocate_exact_size(Vec2::splat(40.0), Sense::click());
+                        let p = ui.painter();
+                        p.rect_filled(r, 8.0, if self.nav_open || resp.hovered() { SEL() } else { HOVER() });
+                        for k in [-7.0f32, 0.0, 7.0] {
+                            let y = r.center().y + k;
+                            p.line_segment([Pos2::new(r.left() + 11.0, y), Pos2::new(r.right() - 11.0, y)], egui::Stroke::new(2.2_f32, TEXT()));
+                        }
+                        if resp.clicked() {
+                            self.nav_open = !self.nav_open;
+                        }
+                        let (lr, _) = ui.allocate_exact_size(Vec2::splat(28.0), Sense::hover());
+                        ui.painter().image(self.logo.id(), lr, egui::Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
+                        let label = TABS.iter().find(|t| t.0 == self.tab).map(|t| tr(t.2)).unwrap_or("RedVisión");
+                        ui.add(egui::Label::new(RichText::new(label).size(16.0).strong().color(TEXT())).truncate());
+                    });
+                });
+            if self.nav_open {
+                egui::SidePanel::left("nav")
+                    .exact_width((width * 0.82).min(280.0))
+                    .resizable(false)
+                    .frame(egui::Frame::new().fill(BG()).inner_margin(egui::Margin::symmetric(10, 4)))
+                    .show(ctx, |ui| self.sidebar(ui));
+            }
+        } else {
+            egui::SidePanel::left("nav")
+                .exact_width(226.0)
+                .resizable(false)
+                .frame(egui::Frame::new().fill(BG()).inner_margin(egui::Margin::symmetric(10, 4)))
+                .show(ctx, |ui| self.sidebar(ui));
+        }
+        let margin = if narrow { egui::Margin::symmetric(10, 8) } else { egui::Margin::symmetric(22, 14) };
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(PANEL()).inner_margin(egui::Margin::symmetric(22, 14)))
+            .frame(egui::Frame::new().fill(PANEL()).inner_margin(margin))
             .show(ctx, |ui| {
                 if self.tab == Tab::Capture {
                     self.page_capture(ui, ctx);
                     return;
                 }
-                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| match self.tab {
+                let scroll = if narrow { egui::ScrollArea::both() } else { egui::ScrollArea::vertical() };
+                scroll.auto_shrink([false, false]).show(ui, |ui| match self.tab {
                     Tab::Dashboard => self.page_dashboard(ui, ctx),
                     Tab::Network => self.page_network(ui, ctx),
                     Tab::Ports => self.page_ports(ui, ctx),
@@ -556,8 +604,7 @@ impl eframe::App for NetApp {
 }
 
 fn default_save_path() -> String {
-    let home = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).unwrap_or_else(|_| ".".into());
-    PathBuf::from(home).join("captura-redvision.pcap").to_string_lossy().to_string()
+    crate::android::export_dir().join("captura-redvision.pcap").to_string_lossy().to_string()
 }
 
 fn kind_color(k: Kind) -> Color32 {
@@ -765,7 +812,7 @@ impl NetApp {
             let i = lock(&self.ids);
             (i.alerts.len(), i.count(Sev::Critical) + i.count(Sev::High), i.alerts.iter().rev().take(6).cloned().collect())
         };
-        ui.columns(4, |c| {
+        crate::widgets::columns(ui, 4, |c| {
             stat(
                 &mut c[0],
                 tr("Este equipo"),
@@ -796,7 +843,7 @@ impl NetApp {
             );
         });
         ui.add_space(8.0);
-        ui.columns(2, |c| {
+        crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("Tráfico de la red"), |ui| {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(format!("⬇ {}", fmt_bps(rates.0))).color(ACCENT()).strong());
@@ -819,7 +866,7 @@ impl NetApp {
         ui.add_space(8.0);
         let audit_score = lock(&self.audit).score;
         let qoe_score = lock(&self.qoe).result.as_ref().map(|r| r.overall);
-        ui.columns(3, |c| {
+        crate::widgets::columns(ui, 3, |c| {
             card(&mut c[0], tr("Seguridad"), |ui| {
                 ui.horizontal(|ui| {
                     gauge(ui, audit_score.map(|s| s as f64), tr("puntuación"), 110.0);
@@ -886,6 +933,9 @@ impl NetApp {
     fn page_network(&mut self, ui: &mut Ui, ctx: &egui::Context) {
         page_title(ui, tr("Red y topología"), tr("Descubre los equipos activos de tu subred y cómo se conectan"));
         let info = lock(&self.info).clone();
+        if crate::android::ANDROID && !info.admin {
+            notice(ui, tr("Sin root, el escaneo encuentra los equipos pero no sus direcciones MAC ni el fabricante."), MUTED());
+        }
         let (hosts, running, done, total, elapsed, scans) = {
             let s = lock(&self.subnet);
             (s.hosts.clone(), s.running, s.done, s.total, s.elapsed, s.scans)
@@ -1015,13 +1065,16 @@ impl NetApp {
         });
         ui.add_space(6.0);
         if self.ports_sub == 0 {
+            if crate::android::ANDROID && !lock(&self.info).admin {
+                notice(ui, tr("Sin root, Android no deja ver las conexiones ni los puertos abiertos del teléfono. El escáner de puertos de otros equipos sí funciona."), AMBER());
+            }
             let (conns, t) = {
                 let m = lock(&self.monitor);
                 (m.conns.clone(), m.conns_time)
             };
             let listening = conns.iter().filter(|c| c.listening()).count();
             let established = conns.iter().filter(|c| c.state == "ESTABLECIDA").count();
-            ui.columns(3, |c| {
+            crate::widgets::columns(ui, 3, |c| {
                 stat(&mut c[0], tr("Puertos a la escucha"), &listening.to_string(), ACCENT(), tr("servicios que aceptan conexiones"));
                 stat(&mut c[1], tr("Conexiones establecidas"), &established.to_string(), GREEN(), tr("comunicaciones activas"));
                 stat(&mut c[2], tr("Total de sockets"), &conns.len().to_string(), TEXT(), &if t > 0.0 { tf("actualizado {}", &[&(ago(t))]) } else { tr("leyendo…").into() });
@@ -1187,7 +1240,9 @@ impl NetApp {
         if !info.admin && !running && total == 0 {
             notice(
                 ui,
-                if cfg!(windows) {
+                if crate::android::ANDROID {
+                    tr("Capturar paquetes en Android necesita root.")
+                } else if cfg!(windows) {
                     tr("Para capturar en vivo hace falta Wireshark/Npcap instalado y abrir la app como administrador. Sin permisos puedes abrir archivos .pcap.")
                 } else {
                     tr("Para capturar en vivo abre la app con sudo (o dale permiso una vez con setcap). Sin permisos puedes abrir archivos .pcap.")
@@ -1262,7 +1317,7 @@ impl NetApp {
         ui.add_space(6.0);
         if let Some(p) = sel {
             let (_, layers) = packet::dissect(&p.data);
-            ui.columns(2, |c| {
+            crate::widgets::columns(ui, 2, |c| {
                 egui::Frame::new().fill(CARD()).corner_radius(8.0).inner_margin(10.0).show(&mut c[0], |ui| {
                     ui.label(RichText::new(tf("Paquete {} · capas", &[&(p.no)])).strong());
                     egui::ScrollArea::vertical().id_salt("layers").auto_shrink([false, false]).show(ui, |ui| {
@@ -1305,7 +1360,7 @@ impl NetApp {
             return;
         }
         let dur = (st.last - st.start).max(1.0);
-        ui.columns(4, |c| {
+        crate::widgets::columns(ui, 4, |c| {
             stat(&mut c[0], tr("Paquetes"), &st.total.to_string(), TEXT(), &tf("{:.0} por segundo", &[&(st.total as f64 / dur)]));
             stat(&mut c[1], tr("Datos"), &fmt_bytes(st.bytes as f64), ACCENT(), &tf("media {}", &[&(fmt_bps(st.bytes as f64 / dur))]));
             stat(&mut c[2], tr("Protocolos distintos"), &st.protos.len().to_string(), VIOLET(), tr("detectados por contenido y puerto"));
@@ -1316,7 +1371,7 @@ impl NetApp {
         protos.sort_by(|a, b| b.1 .1.cmp(&a.1 .1));
         let per_sec: Vec<Option<f64>> = st.per_sec.iter().map(|x| Some(x.1 as f64 * 8.0)).collect();
         let total_bytes = st.bytes.max(1);
-        ui.columns(2, |c| {
+        crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("Protocolos (por volumen)"), |ui| {
                 for (name, (pk, by)) in protos.iter().take(12) {
                     bar(ui, name, &tf("{} · {} paq.", &[&(fmt_bytes(*by as f64)), &(pk)]), *by as f32 / total_bytes as f32, proto_color(name));
@@ -1331,7 +1386,7 @@ impl NetApp {
         talkers.sort_by(|a, b| (b.1 .0 + b.1 .1).cmp(&(a.1 .0 + a.1 .1)));
         let mut convs: Vec<_> = st.convs.iter().map(|(k, v)| (k.clone(), *v)).collect();
         convs.sort_by(|a, b| b.1 .1.cmp(&a.1 .1));
-        ui.columns(2, |c| {
+        crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("Equipos que más hablan"), |ui| {
                 table_header(ui, &[(260.0, tr("Dirección")), (110.0, tr("Enviado")), (110.0, tr("Recibido"))]);
                 for (i, (ip, (tx, rx))) in talkers.iter().take(12).enumerate() {
@@ -1354,7 +1409,7 @@ impl NetApp {
         let http: Vec<_> = st.http.iter().rev().take(12).cloned().collect();
         let dhcp: Vec<_> = st.dhcp.iter().rev().take(8).cloned().collect();
         drop(st);
-        ui.columns(2, |c| {
+        crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("Nombres consultados por DNS"), |ui| {
                 if dns_top.is_empty() {
                     muted(ui, tr("Sin consultas DNS en la captura."));
@@ -1380,7 +1435,7 @@ impl NetApp {
         });
         ui.add_space(8.0);
         let ratio = if syn > 0 { synack as f64 / syn as f64 } else { 1.0 };
-        ui.columns(2, |c| {
+        crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("Salud de las conexiones TCP"), |ui| {
                 egui::Grid::new("tcph").num_columns(2).show(ui, |ui| {
                     ui.label(tr("Intentos de conexión (SYN)"));
@@ -1464,7 +1519,7 @@ impl NetApp {
         let st = ping::stats(&vals);
         let (_, mosv) = ping::mos(st.avg, st.jitter, st.loss);
         ui.add_space(6.0);
-        ui.columns(6, |c| {
+        crate::widgets::columns(ui, 6, |c| {
             stat(&mut c[0], tr("Enviados / recibidos"), &format!("{} / {}", st.sent, st.recv), TEXT(), "");
             stat(&mut c[1], tr("Pérdida"), &format!("{:.1} %", st.loss), if st.loss > 2.0 { RED() } else if st.loss > 0.0 { AMBER() } else { GREEN() }, "");
             stat(&mut c[2], tr("Latencia media"), &ms(if st.recv > 0 { Some(st.avg) } else { None }), ACCENT(), &tf("mín {:.1} · máx {:.1}", &[&(st.min), &(st.max)]));
@@ -1567,7 +1622,7 @@ impl NetApp {
         });
         ui.add_space(6.0);
         let Some(r) = result else { return };
-        ui.columns(2, |c| {
+        crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("Nota global"), |ui| {
                 ui.horizontal(|ui| {
                     gauge(ui, Some(r.overall), tr("de 100"), 150.0);
@@ -1592,7 +1647,7 @@ impl NetApp {
             });
         });
         ui.add_space(6.0);
-        ui.columns(7, |c| {
+        crate::widgets::columns(ui, 7, |c| {
             stat(&mut c[0], tr("Router"), &ms(if r.gw.recv > 0 { Some(r.gw.avg) } else { None }), GREEN(), &tf("pérdida {:.0}%", &[&(r.gw.loss)]));
             stat(&mut c[1], "Internet", &ms(if r.inet.recv > 0 { Some(r.inet.avg) } else { None }), ACCENT(), &tf("pérdida {:.0}%", &[&(r.inet.loss)]));
             stat(&mut c[2], "Jitter", &format!("{:.1} ms", r.inet.jitter), VIOLET(), "");
@@ -1690,7 +1745,7 @@ impl NetApp {
         if resolvers.is_empty() && findings.is_empty() {
             return;
         }
-        ui.columns(2, |c| {
+        crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("Velocidad de los servidores DNS"), |ui| {
                 let maxv = resolvers.iter().filter_map(|r| r.ms).fold(1.0, f64::max);
                 for r in &resolvers {
@@ -1865,7 +1920,7 @@ impl NetApp {
         if score.is_none() && !running {
             return;
         }
-        ui.columns(2, |c| {
+        crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("Puntuación de seguridad"), |ui| {
                 ui.horizontal(|ui| {
                     gauge(ui, score.map(|s| s as f64), tr("de 100"), 130.0);
@@ -1926,7 +1981,7 @@ impl NetApp {
         };
         let cap_running = lock(&self.capture).running;
         let watched = lock(&self.monitor).watched.len();
-        ui.columns(5, |c| {
+        crate::widgets::columns(ui, 5, |c| {
             for (i, s) in Sev::all().iter().enumerate() {
                 let n = alerts.iter().filter(|a| a.sev == *s).count();
                 stat(&mut c[i], &tf("Alertas {}", &[&(s.label().to_lowercase())]), &n.to_string(), if n > 0 { sev_color(*s) } else { MUTED() }, "");

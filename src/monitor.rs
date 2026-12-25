@@ -82,8 +82,8 @@ pub fn is_loopback(n: &str) -> bool {
 
 pub fn read_counters() -> Vec<(String, u64, u64)> {
     let mut v = Vec::new();
-    if cfg!(target_os = "linux") {
-        if let Ok(txt) = std::fs::read_to_string("/proc/net/dev") {
+    if cfg!(any(target_os = "linux", target_os = "android")) {
+        if let Some(txt) = crate::android::read_sys("/proc/net/dev") {
             for l in txt.lines().skip(2) {
                 if let Some((name, rest)) = l.split_once(':') {
                     let f: Vec<u64> = rest.split_whitespace().filter_map(|x| x.parse().ok()).collect();

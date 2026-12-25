@@ -3,6 +3,55 @@ use crate::ids::Sev;
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Ui, Vec2};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+// ---------------------------------------------------------------- columnas adaptables
+
+/// Como `ui.columns`, pero si no caben (pantalla de móvil, interfaz muy grande) las
+/// reparte en varias filas: 4 cifras pasan a 2 + 2 y 2 tarjetas se ponen una debajo de otra.
+/// La altura de cada fila se recuerda del fotograma anterior.
+pub fn columns<R>(ui: &mut Ui, n: usize, add: impl FnOnce(&mut [Ui]) -> R) -> R {
+    let spacing = ui.spacing().item_spacing.x;
+    let width = ui.available_width();
+    let min_w = if n >= 4 { 150.0 } else { 300.0 };
+    let per_row = (((width + spacing) / (min_w + spacing)).floor() as usize).clamp(1, n.max(1));
+    if per_row >= n {
+        return ui.columns(n, add);
+    }
+    let id = ui.next_auto_id().with("adaptive_columns");
+    ui.skip_ahead_auto_ids(1);
+    let rows = n.div_ceil(per_row);
+    let old: Vec<f32> = ui.data(|d| d.get_temp::<Vec<f32>>(id)).unwrap_or_default();
+    let col_w = (width - spacing * (per_row as f32 - 1.0)) / per_row as f32;
+    let top_left = ui.cursor().min;
+    let gap = ui.spacing().item_spacing.y.max(8.0);
+    let mut row_top = vec![top_left.y; rows];
+    for r in 1..rows {
+        row_top[r] = row_top[r - 1] + old.get(r - 1).copied().unwrap_or(0.0) + gap;
+    }
+    let mut cols: Vec<Ui> = (0..n)
+        .map(|i| {
+            let (r, k) = (i / per_row, i % per_row);
+            let pos = Pos2::new(top_left.x + k as f32 * (col_w + spacing), row_top[r]);
+            let rect = Rect::from_min_max(pos, Pos2::new(pos.x + col_w, pos.y + 100_000.0));
+            let mut c = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::top_down_justified(egui::Align::LEFT)));
+            c.set_width(col_w);
+            c
+        })
+        .collect();
+    let result = add(&mut cols[..]);
+    let mut heights = vec![0.0f32; rows];
+    for (i, c) in cols.iter().enumerate() {
+        let h = &mut heights[i / per_row];
+        *h = h.max(c.min_size().y);
+    }
+    if heights.iter().zip(old.iter()).any(|(a, b)| (a - b).abs() > 0.5) || old.len() != rows {
+        ui.ctx().request_discard("columnas adaptables");
+    }
+    let total = heights.iter().sum::<f32>() + gap * (rows as f32 - 1.0);
+    ui.data_mut(|d| d.insert_temp(id, heights));
+    ui.advance_cursor_after_rect(Rect::from_min_size(top_left, Vec2::new(width, total)));
+    result
+}
+
 // ---------------------------------------------------------------- temas
 
 pub struct Palette {

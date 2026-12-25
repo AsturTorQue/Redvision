@@ -63,7 +63,7 @@ impl NetApp {
             (s.running, s.port, s.error.clone(), s.log.clone())
         };
         let hosts: Vec<String> = lock(&self.subnet).hosts.iter().filter(|h| Some(h.ip) != local).map(|h| h.ip.to_string()).collect();
-        ui.columns(2, |c| {
+        crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("1. En el otro equipo: modo servidor"), |ui| {
                 muted(ui, tr("Abre RedVisión en el otro equipo y activa aquí el servidor. Ese equipo esperará las pruebas."));
                 ui.horizontal(|ui| {
@@ -134,14 +134,14 @@ impl NetApp {
                 muted(ui, phase.clone());
             });
         }
-        ui.columns(3, |c| {
+        crate::widgets::columns(ui, 3, |c| {
             stat(&mut c[0], tr("Bajada"), &mbps(down), ACCENT(), tr("el servidor envía a este equipo"));
             stat(&mut c[1], tr("Subida"), &mbps(up), VIOLET(), tr("este equipo envía al servidor"));
             stat(&mut c[2], tr("Latencia"), &lat.map(|l| format!("{:.2} ms", l)).unwrap_or("—".into()), GREEN(), tr("tiempo de conexión TCP"));
         });
         ui.add_space(6.0);
         card(ui, tr("Velocidad durante la prueba"), |ui| {
-            ui.columns(2, |c| {
+            crate::widgets::columns(ui, 2, |c| {
                 c[0].label(RichText::new(tr("Bajada")).color(ACCENT()).strong());
                 line_chart(&mut c[0], 200.0, &[Series { values: &ld, color: ACCENT(), fill: true }], &|v| format!("{:.0} Mbps", v), 10.0);
                 c[1].label(RichText::new(tr("Subida")).color(VIOLET()).strong());
@@ -180,7 +180,7 @@ impl NetApp {
             return;
         }
         ui.add_space(6.0);
-        ui.columns(2, |c| {
+        crate::widgets::columns(ui, 2, |c| {
             card(&mut c[0], tr("Salud de la red local"), |ui| {
                 ui.horizontal(|ui| {
                     gauge(ui, score.map(|s| s as f64), tr("de 100"), 130.0);

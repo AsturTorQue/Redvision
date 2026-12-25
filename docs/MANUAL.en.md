@@ -16,6 +16,7 @@ Download the package for your system from the repository's Releases section:
 - **Windows**: the `setup.exe` installer or the portable `.exe`.
 - **ARM computers**: pick the files with `aarch64`/`arm64` in their name (Linux on Raspberry Pi 4/5 or ARM laptops; Windows on ARM, such as Snapdragon or Surface Pro X). The others are for Intel/AMD processors (`x86_64`/`x64`/`amd64`).
 - **macOS**: the `.dmg` for your processor (Apple Silicon or Intel). Drag it to Applications.
+- **Android**: the `.apk` (see "RedVisión on Android").
 
 The app is not digitally signed. The first time:
 
@@ -23,6 +24,21 @@ The app is not digitally signed. The first time:
 - On **macOS**, right-click the app and choose "Open".
 
 On start, RedVisión detects your IP address, the gateway (the router), the DNS servers and the system language. Almost everything works without special rights; only **live packet capture** needs them (see "Packet capture").
+
+## RedVisión on Android
+
+There's a version for Android phones and tablets (64-bit, Android 8 or later): the `RedVision-x.y.z-android-arm64.apk` file in Releases. Download it on the phone, open it and allow "install unknown apps" for your browser or file manager.
+
+On narrow screens the section menu opens with the three-line button at the top left. Reports, captures and CSV files are saved to the phone's **Download/RedVision** folder.
+
+What it can do depends on whether the phone is **rooted** (the menu footer tells you):
+
+- **Without root (basic features)**: dashboard, network scan (without MAC or manufacturer), port scanner for other devices, latency and loss, route to a destination, connection stability, quality (QoE), DNS analysis, network vulnerabilities, HTTPS certificates, speed between devices and tools (whois, leaked passwords...).
+- **With root (extra features)**: also packet capture and analysis (needs `tcpdump` on the phone, for example from a Magisk module), intrusion detection on captured traffic, the phone's own connections and open ports, the ARP table with each device's MAC and manufacturer, scanning nearby Wi-Fi networks with their channel and signal, the real DNS servers and the exact gateway.
+
+The first time, Magisk or KernelSU asks whether to give RedVisión root access. If you deny it, the app keeps working with the basic features.
+
+"This computer's security" (disk encryption, firewall...) doesn't apply on Android: those checks are for computers and show "couldn't check" on a phone.
 
 ## The window
 

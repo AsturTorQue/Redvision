@@ -338,7 +338,7 @@ fn read_pcapng<R: Read>(mut r: R, first: [u8; 4], sink: &mut Sink, stop: &Atomic
 }
 
 pub fn list_interfaces() -> Vec<String> {
-    if cfg!(target_os = "linux") {
+    if cfg!(any(target_os = "linux", target_os = "android")) {
         let mut v = vec!["any".to_string()];
         if let Ok(rd) = std::fs::read_dir("/sys/class/net") {
             let mut names: Vec<String> = rd.flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect();
@@ -436,7 +436,14 @@ pub fn save_pcap(path: &str, packets: &[Packet]) -> Result<usize, String> {
 }
 
 fn live_external(iface: &str, sink: &mut Sink, stop: &AtomicBool, slot: &Arc<Mutex<Option<Child>>>) -> Result<(), String> {
-    let (prog, args): (String, Vec<String>) = if cfg!(windows) {
+    let (prog, args): (String, Vec<String>) = if crate::android::ANDROID {
+        // En Android la app no puede abrir sockets de captura: con root se usa tcpdump
+        if !crate::android::is_root() {
+            return Err(tr("Capturar paquetes en Android necesita root.").into());
+        }
+        let i = if iface.is_empty() { "any" } else { iface };
+        ("su".into(), vec!["-c".into(), format!("tcpdump -i {} -U -s 0 -w -", i)])
+    } else if cfg!(windows) {
         let n = iface.split('.').next().unwrap_or("1").trim().to_string();
         (dumpcap_path(), vec!["-i".into(), if n.is_empty() { "1".into() } else { n }, "-F".into(), "pcap".into(), "-q".into(), "-w".into(), "-".into()])
     } else {
@@ -453,7 +460,9 @@ fn live_external(iface: &str, sink: &mut Sink, stop: &AtomicBool, slot: &Arc<Mut
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|_| {
-            if cfg!(windows) {
+            if crate::android::ANDROID {
+                tr("Capturar paquetes en Android necesita root.").to_string()
+            } else if cfg!(windows) {
                 tr("Para capturar en Windows instala Wireshark (incluye Npcap y dumpcap) y vuelve a intentarlo.").to_string()
             } else {
                 tr("No se encontró «tcpdump». Instálalo para capturar paquetes.").to_string()
@@ -472,7 +481,13 @@ fn live_external(iface: &str, sink: &mut Sink, stop: &AtomicBool, slot: &Arc<Mut
         let _ = c.wait();
     }
     if sink.count == 0 && !stop.load(Ordering::Relaxed) {
-        let hint = if cfg!(windows) { tr("Ejecuta la app como administrador.") } else { tr("Ejecuta la app con sudo.") };
+        let hint = if crate::android::ANDROID {
+            tr("Comprueba que el teléfono tenga tcpdump (por ejemplo con un módulo de Magisk).")
+        } else if cfg!(windows) {
+            tr("Ejecuta la app como administrador.")
+        } else {
+            tr("Ejecuta la app con sudo.")
+        };
         return Err(tf("La captura no arrancó. {} {}", &[&(hint), &(msg.lines().last().unwrap_or(""))]));
     }
     if let Err(e) = res {
