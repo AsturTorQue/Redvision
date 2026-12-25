@@ -273,7 +273,15 @@ jobs:
           export ANDROID_NDK_ROOT=$ANDROID_NDK_LATEST_HOME
           cargo apk build --release --lib --target ${{ matrix.target }}
           mkdir -p dist
-          cp "$(find target -name '*.apk' -path '*release*' | head -1)" dist/RedVision-$VERSION-android-${{ matrix.arch }}.apk
+          # Alinear y firmar aquí mismo (Android no instala un APK sin firma) y comprobarlo
+          APK=$(find target -path '*release/apk/*' -name '*.apk' ! -name '*unaligned*' | head -1)
+          echo "APK generado: $APK"
+          BT="$ANDROID_SDK_ROOT/build-tools/$(ls "$ANDROID_SDK_ROOT/build-tools" | sort -V | tail -1)"
+          OUT=dist/RedVision-$VERSION-android-${{ matrix.arch }}.apk
+          "$BT/zipalign" -f -p 4 "$APK" aligned.apk
+          "$BT/apksigner" sign --ks "$CARGO_APK_RELEASE_KEYSTORE" --ks-pass "pass:$CARGO_APK_RELEASE_KEYSTORE_PASSWORD" --out "$OUT" aligned.apk
+          "$BT/apksigner" verify --verbose --print-certs "$OUT"
+          rm -f "$OUT.idsig"
       - uses: actions/upload-artifact@v4
         with:
           name: android-${{ matrix.arch }}
