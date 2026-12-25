@@ -27,7 +27,7 @@ On start, RedVisión detects your IP address, the gateway (the router), the DNS 
 
 ## RedVisión on Android
 
-There's a version for Android phones and tablets (64-bit, Android 8 or later): the `RedVision-x.y.z-android-arm64.apk` file in Releases. Download it on the phone, open it and allow "install unknown apps" for your browser or file manager.
+There's a version for Android phones and tablets (64-bit, Android 8 or later): the `RedVision-x.y.z-android-arm64.apk` file in Releases. To try it on a PC with Waydroid (Bazzite includes it: `ujust setup-waydroid`) or in an emulator, use `RedVision-x.y.z-android-x86_64.apk` and install it with `waydroid app install`. Download it on the phone, open it and allow "install unknown apps" for your browser or file manager.
 
 On narrow screens the section menu opens with the three-line button at the top left. Reports, captures and CSV files are saved to the phone's **Download/RedVision** folder.
 

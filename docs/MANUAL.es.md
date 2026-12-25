@@ -27,7 +27,7 @@ Al arrancar, RedVisión detecta tu dirección IP, la puerta de enlace (el router
 
 ## RedVisión en Android
 
-Hay una versión para teléfonos y tabletas Android (64 bits, Android 8 o superior): el archivo `RedVision-x.y.z-android-arm64.apk` de Releases. Descárgalo en el móvil, ábrelo y acepta «instalar apps de origen desconocido» para tu navegador o gestor de archivos.
+Hay una versión para teléfonos y tabletas Android (64 bits, Android 8 o superior): el archivo `RedVision-x.y.z-android-arm64.apk` de Releases. Para probarla en un PC con Waydroid (Bazzite lo trae: `ujust setup-waydroid`) o en un emulador, usa `RedVision-x.y.z-android-x86_64.apk` e instálalo con `waydroid app install`. Descárgalo en el móvil, ábrelo y acepta «instalar apps de origen desconocido» para tu navegador o gestor de archivos.
 
 En pantallas estrechas el menú de apartados se abre con el botón de tres rayas de arriba a la izquierda. Los informes, las capturas y los CSV se guardan en la carpeta **Descargas/RedVision** del teléfono.
 

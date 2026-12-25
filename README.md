@@ -48,7 +48,7 @@ En **Releases** encontrarás, para cada versión:
 | Linux | `RedVision-x.y.z-linux-x86_64.AppImage` (dale permiso de ejecución y ábrelo), `redvision_x.y.z_amd64.deb`, `.tar.gz`; para ARM de 64 bits (Raspberry Pi 4/5, portátiles ARM): `...-linux-aarch64.AppImage`, `redvision_x.y.z_arm64.deb`, `...-linux-aarch64.tar.gz` |
 | Windows | `RedVision-x.y.z-windows-x64-setup.exe` (instalador) o `...-portable.exe`; para Windows en ARM (Snapdragon, Surface Pro X): `...-windows-arm64-setup.exe` o `...-windows-arm64-portable.exe` |
 | macOS | `RedVision-x.y.z-macos-arm64.dmg` (Apple Silicon) o `...-macos-x86_64.dmg` (Intel) |
-| Android | `RedVision-x.y.z-android-arm64.apk` (Android 8 o superior). Sin root: funciones básicas; con root se activan la captura de paquetes, las conexiones del teléfono, la tabla ARP y la búsqueda Wi-Fi |
+| Android | `RedVision-x.y.z-android-arm64.apk` (móviles y tabletas, Android 8 o superior) o `...-android-x86_64.apk` (Waydroid en Bazzite y otros Linux, emuladores). Sin root: funciones básicas; con root se activan la captura de paquetes, las conexiones del teléfono, la tabla ARP y la búsqueda Wi-Fi |
 
 La app no está firmada: en Windows pulsa «Más información → Ejecutar de todas formas»; en macOS,
 la primera vez abre la app con clic derecho → «Abrir».

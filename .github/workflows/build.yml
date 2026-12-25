@@ -220,16 +220,25 @@ jobs:
           path: dist/*
 
   android:
-    name: Android arm64 (.apk)
+    name: Android ${{ matrix.arch }} (.apk)
     runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # arm64: teléfonos y tabletas. x86_64: Waydroid (Bazzite y otros Linux) y emuladores.
+          - arch: arm64
+            target: aarch64-linux-android
+          - arch: x86_64
+            target: x86_64-linux-android
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android
+          targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
         with:
-          key: aarch64-linux-android
+          key: ${{ matrix.target }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -262,12 +271,12 @@ jobs:
         run: |
           export ANDROID_HOME=$ANDROID_SDK_ROOT
           export ANDROID_NDK_ROOT=$ANDROID_NDK_LATEST_HOME
-          cargo apk build --release --lib
+          cargo apk build --release --lib --target ${{ matrix.target }}
           mkdir -p dist
-          cp "$(find target -name '*.apk' -path '*release*' | head -1)" dist/RedVision-$VERSION-android-arm64.apk
+          cp "$(find target -name '*.apk' -path '*release*' | head -1)" dist/RedVision-$VERSION-android-${{ matrix.arch }}.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: android-arm64
+          name: android-${{ matrix.arch }}
           path: dist/*
 
   release:

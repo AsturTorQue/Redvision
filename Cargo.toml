@@ -1,6 +1,6 @@
 [package]
 name = "redvision"
-version = "0.15.0"
+version = "0.15.1"
 edition = "2021"
 
 [dependencies]
@@ -41,7 +41,7 @@ winit = { version = "0.30", features = ["android-native-activity"] }
 [package.metadata.android]
 package = "io.github.asturtorque.redvision"
 apk_name = "RedVision"
-build_targets = ["aarch64-linux-android"]
+build_targets = ["aarch64-linux-android", "x86_64-linux-android"]
 resources = "packaging/android/res"
 strip = "strip"
 
