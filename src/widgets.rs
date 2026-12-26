@@ -278,15 +278,15 @@ pub fn stat(ui: &mut Ui, label: &str, value: &str, color: Color32, sub: &str) {
         });
 }
 
+/// Etiqueta de color. Es una sola pieza, así que en filas que se parten pasa entera a la
+/// línea siguiente en vez de escribirse letra a letra.
 pub fn badge(ui: &mut Ui, text: &str, color: Color32) {
-    egui::Frame::new()
-        .fill(color.gamma_multiply(0.18))
-        .stroke(Stroke::new(1.0_f32, color.gamma_multiply(0.6)))
-        .corner_radius(9.0)
-        .inner_margin(egui::Margin::symmetric(7, 1))
-        .show(ui, |ui| {
-            ui.label(RichText::new(text).color(color).size(12.0).strong());
-        });
+    let galley = ui.painter().layout_no_wrap(text.to_string(), FontId::proportional(12.0), color);
+    let size = galley.size() + Vec2::new(14.0, 4.0);
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    let p = ui.painter();
+    p.rect(rect, 9.0, color.gamma_multiply(0.18), Stroke::new(1.0_f32, color.gamma_multiply(0.6)), StrokeKind::Inside);
+    p.galley(rect.center() - galley.size() / 2.0, galley, color);
 }
 
 pub fn primary(ui: &mut Ui, text: &str) -> egui::Response {
@@ -455,8 +455,36 @@ pub fn gauge(ui: &mut Ui, value: Option<f64>, label: &str, size: f32) {
     p.text(Pos2::new(c.x, rect.bottom() - size * 0.08), Align2::CENTER_CENTER, label, FontId::proportional(11.5), MUTED());
 }
 
+thread_local! {
+    /// Cabeceras de la última tabla, para las fichas del móvil («Puerto: 443»).
+    static HEADERS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// ¿Esta tabla no cabe a lo ancho en el móvil? Entonces cada fila se dibuja como una ficha.
+fn compact_table(ui: &Ui, widths: impl Iterator<Item = f32>) -> bool {
+    crate::android::mobile() && widths.sum::<f32>() > ui.available_width() + 1.0
+}
+
+/// Alto de una fila en forma de ficha: dos datos por línea.
+fn compact_height(n: usize) -> f32 {
+    let lines = 1 + n.saturating_sub(2).div_ceil(2);
+    lines as f32 * 19.0 + 12.0
+}
+
+/// Alto de una fila de tabla (para listas largas con desplazamiento por filas).
+pub fn table_row_height(ui: &Ui, cols: &[(f32, &str)]) -> f32 {
+    if compact_table(ui, cols.iter().map(|c| c.0)) {
+        compact_height(cols.len())
+    } else {
+        22.0
+    }
+}
+
 /// Fila de tabla dibujada a mano (rápida para miles de filas).
 pub fn table_row(ui: &mut Ui, cols: &[(f32, String, Color32)], selected: bool, striped: bool) -> egui::Response {
+    if compact_table(ui, cols.iter().map(|c| c.0)) {
+        return table_card(ui, cols, selected, striped);
+    }
     let h = 22.0;
     let w = ui.available_width();
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, h), Sense::click());
@@ -479,7 +507,52 @@ pub fn table_row(ui: &mut Ui, cols: &[(f32, String, Color32)], selected: bool, s
     resp
 }
 
+/// La fila como ficha: los dos primeros datos arriba y el resto «Cabecera: valor», de dos en dos.
+fn table_card(ui: &mut Ui, cols: &[(f32, String, Color32)], selected: bool, striped: bool) -> egui::Response {
+    let n = cols.len();
+    let h = compact_height(n);
+    let w = ui.available_width();
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, h), Sense::click());
+    let p = ui.painter();
+    if selected {
+        p.rect_filled(rect, 6.0, SEL());
+    } else if resp.hovered() {
+        p.rect_filled(rect, 6.0, HOVER());
+    } else if striped {
+        p.rect_filled(rect, 6.0, STRIPE());
+    }
+    let headers = HEADERS.with(|hd| hd.borrow().clone());
+    let half = (w - 16.0) / 2.0;
+    let left = rect.left() + 8.0;
+    let cell = |i: usize| -> (f32, f32) {
+        let line = if i < 2 { 0 } else { 1 + (i - 2) / 2 };
+        let col = if i < 2 { i } else { (i - 2) % 2 };
+        (left + col as f32 * half, rect.top() + 6.0 + line as f32 * 19.0 + 9.0)
+    };
+    for (i, (_, text, color)) in cols.iter().enumerate() {
+        if text.is_empty() {
+            continue;
+        }
+        let (x, y) = cell(i);
+        let clip = Rect::from_min_size(Pos2::new(x, y - 10.0), Vec2::new(half - 8.0, 20.0));
+        let pa = ui.painter_at(clip);
+        if i < 2 {
+            pa.text(Pos2::new(x, y), Align2::LEFT_CENTER, text, FontId::proportional(14.5), if i == 0 { TEXT() } else { *color });
+        } else {
+            let label = headers.get(i).map(|s| format!("{}: ", s)).unwrap_or_default();
+            let r = pa.text(Pos2::new(x, y), Align2::LEFT_CENTER, &label, FontId::proportional(12.0), MUTED());
+            pa.text(Pos2::new(r.right(), y), Align2::LEFT_CENTER, text, FontId::proportional(13.0), *color);
+        }
+    }
+    resp
+}
+
 pub fn table_header(ui: &mut Ui, cols: &[(f32, &str)]) {
+    HEADERS.with(|hd| *hd.borrow_mut() = cols.iter().map(|c| c.1.to_string()).collect());
+    if compact_table(ui, cols.iter().map(|c| c.0)) {
+        // En el móvil no hay cabecera: cada ficha lleva el nombre de sus datos
+        return;
+    }
     let h = 24.0;
     let w = ui.available_width();
     let (rect, _) = ui.allocate_exact_size(Vec2::new(w, h), Sense::hover());

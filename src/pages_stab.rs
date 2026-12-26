@@ -169,6 +169,31 @@ impl NetApp {
         ui.add_space(8.0);
         // Saltos
         card(ui, tr("Saltos de la ruta (cada uno recibe un ping por segundo)"), |ui| {
+            if crate::android::mobile() && ui.available_width() < 700.0 {
+                for h in &a.hops {
+                    let silent = h.ip == "*" || (h.sent >= 5 && h.loss >= 100.0 && h.role != tr("Destino"));
+                    egui::Frame::new().fill(STRIPE()).corner_radius(6.0).inner_margin(egui::Margin::symmetric(8, 6)).show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(RichText::new(format!("{}.", h.n)).color(MUTED()));
+                            ui.label(RichText::new(&h.ip).monospace().strong());
+                            ui.label(RichText::new(h.role).color(SUBTLE()));
+                        });
+                        if silent {
+                            muted(ui, tr("no responde al ping"));
+                        } else {
+                            let lc = if h.loss < 1.0 { GREEN() } else if h.loss < 5.0 { ORANGE() } else { RED() };
+                            ui.horizontal_wrapped(|ui| {
+                                ui.label(RichText::new(format!("{} {:.1}%", tr("Pérdida"), h.loss)).color(lc).strong());
+                                ui.label(format!("{} {:.1} ms", tr("Media"), h.avg));
+                                ui.label(RichText::new(format!("{} {:.1}", tr("Jitter"), h.jitter)).color(MUTED()));
+                            });
+                            strip(ui, &h.recent, h.avg.max(1.0));
+                        }
+                    });
+                    ui.add_space(4.0);
+                }
+            } else {
             egui::Grid::new("stabhops").num_columns(9).spacing([14.0, 4.0]).striped(true).show(ui, |ui| {
                 for h in ["#", "IP", "Tramo", "Pérdida", "Media", "Mín", "Máx", "Jitter", "Últimos 60 s"] {
                     ui.label(RichText::new(tr(h)).color(MUTED()).strong());
@@ -196,6 +221,7 @@ impl NetApp {
                     ui.end_row();
                 }
             });
+            }
             muted(ui, tr("Si un salto pierde paquetes pero los siguientes no, es normal (no responde a todos los pings). Lo importante es la pérdida que sigue hasta el destino."));
         });
         // Cortes

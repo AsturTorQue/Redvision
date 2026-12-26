@@ -2550,7 +2550,7 @@ dependencies = [
 
 [[package]]
 name = "redvision"
-version = "0.15.3"
+version = "0.15.4"
 dependencies = [
  "chrono",
  "eframe",

@@ -602,7 +602,7 @@ impl eframe::App for NetApp {
                     return;
                 }
                 let page_w = ui.available_width() - 8.0;
-                let scroll = if narrow { egui::ScrollArea::both() } else { egui::ScrollArea::vertical() };
+                let scroll = egui::ScrollArea::vertical();
                 scroll.auto_shrink([false, false]).show(ui, |ui| {
                     // La página se ajusta al ancho de la pantalla; solo lo que no quepa
                     // (tablas anchas) se desplaza de lado
@@ -1320,7 +1320,7 @@ impl NetApp {
             .max_height(list_h)
             .auto_shrink([false, false])
             .stick_to_bottom(self.cap_autoscroll)
-            .show_rows(ui, 22.0, idx.len(), |ui, range| {
+            .show_rows(ui, table_row_height(ui, &cols), idx.len(), |ui, range| {
                 for r in range {
                     let p = &st.packets[idx[r]];
                     let row = [
@@ -1701,12 +1701,16 @@ impl NetApp {
         card(ui, tr("Consulta"), |ui| {
             crate::widgets::row(ui, |ui| {
                 ui.label(tr("Dominio:"));
-                ui.add(egui::TextEdit::singleline(&mut self.dns_name).desired_width(220.0));
-                egui::ComboBox::from_id_salt("dnstype").selected_text(dns::type_name(self.dns_type)).show_ui(ui, |ui| {
+                let m = crate::android::mobile();
+                ui.add(egui::TextEdit::singleline(&mut self.dns_name).desired_width(if m { (ui.available_width() - 150.0).clamp(120.0, 220.0) } else { 220.0 }));
+                egui::ComboBox::from_id_salt("dnstype").width(if m { 60.0 } else { ui.spacing().combo_width }).selected_text(dns::type_name(self.dns_type)).show_ui(ui, |ui| {
                     for (n, t) in dns::TYPES {
                         ui.selectable_value(&mut self.dns_type, *t, *n);
                     }
                 });
+                if m {
+                    ui.end_row();
+                }
                 ui.label(tr("Servidor:"));
                 let label = if self.dns_server < servers.len() { format!("{} ({})", servers[self.dns_server].0, servers[self.dns_server].1) } else { tr("Otro…").into() };
                 egui::ComboBox::from_id_salt("dnsserver").selected_text(label).width(220.0).show_ui(ui, |ui| {
@@ -1720,6 +1724,9 @@ impl NetApp {
                 }
                 let server: Option<IpAddr> = if self.dns_server < servers.len() { Some(servers[self.dns_server].1) } else { self.dns_custom.trim().parse().ok() };
                 let name = self.dns_name.trim().to_string();
+                if m {
+                    ui.end_row();
+                }
                 if ui.add_enabled(!running && server.is_some() && !name.is_empty(), egui::Button::new(tr("Consultar"))).clicked() {
                     let qname = if self.dns_type == 12 { name.parse::<Ipv4Addr>().map(dns::ptr_name).unwrap_or(name.clone()) } else { name.clone() };
                     if let Some(s) = server {

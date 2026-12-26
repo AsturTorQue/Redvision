@@ -27,8 +27,8 @@ pub fn safe_insets(pixels_per_point: f32) -> (f32, f32) {
     let (t, b) = INSETS.get().map(|f| f()).unwrap_or((0.0, 0.0));
     let ppp = pixels_per_point.max(0.5);
     // Si el sistema no lo dice, lo típico: barra de estado y barra de 3 botones
-    let top = if t > 0.0 { t / ppp } else { 30.0 };
-    let bottom = if b > 0.0 { b / ppp } else { 48.0 };
+    let top = if t > 0.0 { (t / ppp).min(34.0) } else { 28.0 };
+    let bottom = if b > 0.0 { (b / ppp).min(48.0) } else { 44.0 };
     (top, bottom)
 }
 
